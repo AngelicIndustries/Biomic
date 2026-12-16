@@ -86,21 +86,15 @@ abstract class BlockDripleafBase extends Block implements WaterloggedRenderPlant
         } else scheduleWater(world, x, y, z);
     }
 
-    private void restoreCell(World world, int x, int y, int z) {
-        if (waterlogged) world.setBlock(x, y, z, net.minecraft.init.Blocks.water, 0, 3);
-        else world.setBlockToAir(x, y, z);
+    private boolean restoreCell(World world, int x, int y, int z) {
+        if (waterlogged) return world.setBlock(x, y, z, net.minecraft.init.Blocks.water, 0, 3);
+        return world.setBlockToAir(x, y, z);
     }
 
-    @Override
-    public boolean removedByPlayer(World world, net.minecraft.entity.player.EntityPlayer player, int x, int y, int z,
-        boolean harvest) {
-        if (!waterlogged) return super.removedByPlayer(world, player, x, y, z, harvest);
-        return world.setBlock(x, y, z, net.minecraft.init.Blocks.water, 0, 3);
-    }
-
+    // Forge 1.7.10 delegates the willHarvest overload here for both client and server removal.
     @Override
     public boolean removedByPlayer(World world, net.minecraft.entity.player.EntityPlayer player, int x, int y, int z) {
-        return removedByPlayer(world, player, x, y, z, false);
+        return restoreCell(world, x, y, z);
     }
 
     @Override
