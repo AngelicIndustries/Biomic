@@ -18,7 +18,7 @@ public final class ProjectedHostedTerrainAccess implements HostedTerrainAccess {
     @FunctionalInterface
     public interface ChunkSource {
 
-        /** Complete X/Z/Y-major physical chunk. The adapter copies this array before retaining it. */
+        /** Returns a fresh, complete X/Z/Y-major physical chunk. */
         byte[] physicalMaterials(int chunkX, int chunkZ);
     }
 
@@ -104,11 +104,10 @@ public final class ProjectedHostedTerrainAccess implements HostedTerrainAccess {
             byte[] known = chunks.get(key);
             if (known != null) return known;
         }
-        byte[] supplied = source.physicalMaterials(chunkX, chunkZ);
-        if (supplied == null || supplied.length != LAYOUT.blockCount()) {
+        byte[] result = source.physicalMaterials(chunkX, chunkZ);
+        if (result == null || result.length != LAYOUT.blockCount()) {
             throw new IllegalArgumentException("Hosted physical source must supply all 512 layers");
         }
-        byte[] result = supplied.clone();
         groundHeights.remember(chunkX, chunkZ, result);
         synchronized (this) {
             byte[] raced = chunks.get(key);

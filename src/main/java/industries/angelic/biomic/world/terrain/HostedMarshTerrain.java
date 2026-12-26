@@ -205,6 +205,13 @@ final class HostedMarshTerrain {
         }
     }
 
+    // The pristine mainland has no floating layer, and no caller consumes its origin flags.
+    void applyShiftedMainland(byte[] cells, int cx, int cz) {
+        if (layout != ChunkVerticalLayout.EXTENDED_512 || cells.length != layout.blockCount())
+            throw new IllegalArgumentException("Expected full shifted mainland terrain");
+        applyShifted(cells, null, cx, cz);
+    }
+
     private void applyShifted(byte[] cells, byte[] origins, int cx, int cz) {
         BitSet mask = new BitSet(layout.blockCount());
         int minimum = projection.physicalMinY(), maximum = projection.physicalMaxYExclusive();
@@ -216,7 +223,8 @@ final class HostedMarshTerrain {
             int oldSource = projection.toSourceBlockY(oldPhysical)
                 .orElseThrow();
             int oldIndex = layout.index(x, oldPhysical, z);
-            if (oldSource > 96 || (origins[oldIndex] & TerrainDensitySampler.FLOATING_ORIGIN) != 0) continue;
+            if (oldSource > 96 || (origins != null && (origins[oldIndex] & TerrainDensitySampler.FLOATING_ORIGIN) != 0))
+                continue;
             if (!habitat.test(cx * 16 + x, cz * 16 + z)) continue;
             if (oldSource < 50) {
                 sealShifted(cells, origins, mask, x, z, cx * 16 + x, cz * 16 + z);
@@ -231,7 +239,7 @@ final class HostedMarshTerrain {
                     .orElseThrow();
                 int i = layout.index(x, y, z);
                 if (cells[i] == BiomicTerrainSampler.LAVA || cells[i] == BiomicTerrainSampler.BEDROCK
-                    || (origins[i] & TerrainDensitySampler.FLOATING_ORIGIN) != 0) safe = false;
+                    || (origins != null && (origins[i] & TerrainDensitySampler.FLOATING_ORIGIN) != 0)) safe = false;
             }
             if (!safe) continue;
             for (int sourceY = Math.min(oldSource, targetSource) - 2; sourceY <= Math.max(oldSource, sea); sourceY++) {
@@ -245,7 +253,7 @@ final class HostedMarshTerrain {
                     cells[i] = state;
                     mask.set(i);
                 }
-                if (sourceY <= targetSource) origins[i] = TerrainDensitySampler.GROUND_ORIGIN;
+                if (origins != null && sourceY <= targetSource) origins[i] = TerrainDensitySampler.GROUND_ORIGIN;
             }
         }
         synchronized (changed) {
@@ -265,8 +273,8 @@ final class HostedMarshTerrain {
                     .orElseThrow(),
                 z);
             // Only an open pit: never a lake, whose water already meets the marsh's.
-            if (cells[i] != BiomicTerrainSampler.AIR || (origins[i] & TerrainDensitySampler.FLOATING_ORIGIN) != 0)
-                return;
+            if (cells[i] != BiomicTerrainSampler.AIR
+                || (origins != null && (origins[i] & TerrainDensitySampler.FLOATING_ORIGIN) != 0)) return;
         }
         for (int sourceY = level - SEAL_DEPTH + 1; sourceY <= top; sourceY++) {
             int i = layout.index(
@@ -277,7 +285,7 @@ final class HostedMarshTerrain {
             cells[i] = sourceY > level ? BiomicTerrainSampler.WATER
                 : sourceY == level && sourceY >= sea ? BiomicTerrainSampler.GRASS : BiomicTerrainSampler.DIRT;
             mask.set(i);
-            if (sourceY <= level) origins[i] = TerrainDensitySampler.GROUND_ORIGIN;
+            if (origins != null && sourceY <= level) origins[i] = TerrainDensitySampler.GROUND_ORIGIN;
         }
     }
 
@@ -306,7 +314,7 @@ final class HostedMarshTerrain {
         synchronized (changed) {
             mask = changed.get(key(bx >> 4, bz >> 4));
         }
-        // Physical terrain can survive longer than this192-entry projection cache. Never expose the old tall
+        // Physical terrain can survive longer than this 192-entry projection cache. Never expose the old tall
         // wetland source to native decorations merely because its reconciliation mask was evicted.
         if (mask == null) {
             restoreMask.run();
@@ -316,12 +324,25 @@ final class HostedMarshTerrain {
             if (mask == null) throw new IllegalStateException("Marsh terrain did not restore its projection mask");
         }
         if (mask.isEmpty()) return authored;
+        // The shifted projection is one-to-one. Visit only edits in the requested column(s).
+        // Legacy compression can map several authored layers to one physical cell.
+        if (layout == ChunkVerticalLayout.EXTENDED_512) {
+            int first = layout.index(bx & 15, 0, bz & 15);
+            int end = first + width * width * layout.height();
+            int i = mask.nextSetBit(first);
+            if (i < 0 || i >= end) return authored;
+            byte[] result = authored.clone();
+            for (; i >= 0 && i < end; i = mask.nextSetBit(i + 1)) {
+                int column = (i - first) / layout.height();
+                int ay = layout.localY(i) - projection.physicalMinY();
+                result[column * height + ay] = physical[i];
+            }
+            return result;
+        }
         byte[] result = authored.clone();
         for (int x = 0; x < width; x++) for (int z = 0; z < width; z++) for (int ay = 0; ay < height; ay++) {
             int sourceY = ay + OrigenDensityField.UPSTREAM_MIN_Y;
-            int y = layout == ChunkVerticalLayout.LEGACY_256 ? OrigenVerticalProfileSampler.toBiomicBlockY(sourceY)
-                : projection.toPhysicalBlockY(sourceY)
-                    .orElseThrow();
+            int y = OrigenVerticalProfileSampler.toBiomicBlockY(sourceY);
             int i = layout.index((bx + x) & 15, y, (bz + z) & 15);
             if (mask.get(i)) result[(x * width + z) * height + ay] = physical[i];
         }

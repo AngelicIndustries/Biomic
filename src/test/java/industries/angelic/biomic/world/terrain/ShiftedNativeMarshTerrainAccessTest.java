@@ -37,6 +37,28 @@ public class ShiftedNativeMarshTerrainAccessTest {
         assertArrayEquals("caller input remains immutable", filled(384, BiomicTerrainSampler.STONE), authored);
     }
 
+    @Test
+    public void sparseMarshViewsMatchEveryPhysicalEditInNegativeChunks() {
+        var base = new Foundation();
+        var access = new ShiftedNativeMarshTerrainAccess(
+            base,
+            HostedMarshTerrain.shifted512(7L, (x, z) -> (x + z & 1) == 0));
+        byte[] physical = access.createMaterialArray(-2, -3);
+        byte[] authored = filled(256 * 384, (byte) 99);
+        byte[] chunk = access.authoredView(authored, -32, -48);
+        assertFalse(Arrays.equals(authored, chunk));
+        for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
+            int start = (x * 16 + z) * 384;
+            byte[] column = access.authoredView(filled(384, (byte) 99), x - 32, z - 48);
+            for (int ay = 0; ay < 384; ay++) {
+                int i = index(x, ay + 64, z);
+                assertEquals(base.payload[i] == physical[i] ? 99 : physical[i], chunk[start + ay]);
+                assertEquals(chunk[start + ay], column[ay]);
+            }
+        }
+        assertArrayEquals(filled(authored.length, (byte) 99), authored);
+    }
+
     private static byte[] filled(int size, byte value) {
         byte[] out = new byte[size];
         Arrays.fill(out, value);

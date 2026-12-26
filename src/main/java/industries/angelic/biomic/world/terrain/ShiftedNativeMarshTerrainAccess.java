@@ -69,7 +69,7 @@ public final class ShiftedNativeMarshTerrainAccess implements HostedTerrainAcces
 
     @Override
     public byte[] createMaterialArray(int chunkX, int chunkZ) {
-        return cached(chunkX, chunkZ).clone();
+        return readOnlyMaterials(chunkX, chunkZ).clone();
     }
 
     /** Lock-free apart from the cache lookups: a miss builds the chunk while other threads keep reading. */
@@ -77,7 +77,7 @@ public final class ShiftedNativeMarshTerrainAccess implements HostedTerrainAcces
     public int sampleCarvedGroundSurfaceHeight(int x, int z) {
         int cx = Math.floorDiv(x, 16), cz = Math.floorDiv(z, 16), lx = Math.floorMod(x, 16), lz = Math.floorMod(z, 16);
         int known = groundHeights.get(cx, cz, lx, lz);
-        return known != GroundHeights.UNKNOWN ? known : groundHeight(cached(cx, cz), lx, lz);
+        return known != GroundHeights.UNKNOWN ? known : groundHeight(readOnlyMaterials(cx, cz), lx, lz);
     }
 
     private static int groundHeight(byte[] values, int lx, int lz) {
@@ -102,7 +102,7 @@ public final class ShiftedNativeMarshTerrainAccess implements HostedTerrainAcces
     /** Reconciles only changed marsh cells into the authored feature view; callers retain all other source bytes. */
     public byte[] authoredView(byte[] authored, int blockX, int blockZ) {
         int cx = Math.floorDiv(blockX, 16), cz = Math.floorDiv(blockZ, 16);
-        Supplier<byte[]> source = () -> createMaterialArray(cx, cz);
+        Supplier<byte[]> source = () -> readOnlyMaterials(cx, cz);
         return marsh.authoredView(authored, blockX, blockZ, source, () -> restore(cx, cz));
     }
 
@@ -115,7 +115,7 @@ public final class ShiftedNativeMarshTerrainAccess implements HostedTerrainAcces
         int cx = Math.floorDiv(blockX, 16), cz = Math.floorDiv(blockZ, 16);
         Supplier<byte[]> source = () -> {
             lookup.prepare(this, cx, cz, 1);
-            return createMaterialArray(cx, cz);
+            return readOnlyMaterials(cx, cz);
         };
         return marsh.authoredView(
             authored,
@@ -129,14 +129,14 @@ public final class ShiftedNativeMarshTerrainAccess implements HostedTerrainAcces
         synchronized (this) {
             chunks.remove((long) cx << 32 ^ (cz & 0xffffffffL));
         }
-        cached(cx, cz);
+        readOnlyMaterials(cx, cz);
     }
 
     /**
      * The (pure) chunk is computed outside the lock so worker threads never queue behind one another; callers must
      * not hold it either. A stored chunk is never written again.
      */
-    private byte[] cached(int cx, int cz) {
+    byte[] readOnlyMaterials(int cx, int cz) {
         long key = (long) cx << 32 ^ (cz & 0xffffffffL);
         synchronized (this) {
             byte[] known = chunks.get(key);
@@ -145,12 +145,9 @@ public final class ShiftedNativeMarshTerrainAccess implements HostedTerrainAcces
         byte[] made = foundation.createMaterialArray(cx, cz);
         if (made == null || made.length != layout().blockCount())
             throw new IllegalArgumentException("Native marsh foundation returned an incomplete physical chunk");
-        made = made.clone();
-        byte[] origins = new byte[made.length];
-        for (int i = 0; i < made.length; i++)
-            if (made[i] != BiomicTerrainSampler.AIR && made[i] != BiomicTerrainSampler.WATER
-                && made[i] != BiomicTerrainSampler.LAVA) origins[i] = TerrainDensitySampler.GROUND_ORIGIN;
-        marsh.apply(made, origins, cx, cz);
+        // Only the projected source guarantees a fresh caller-owned copy.
+        if (!(foundation instanceof ProjectedHostedTerrainAccess)) made = made.clone();
+        marsh.applyShiftedMainland(made, cx, cz);
         groundHeights.remember(cx, cz, made);
         synchronized (this) {
             byte[] raced = chunks.get(key);

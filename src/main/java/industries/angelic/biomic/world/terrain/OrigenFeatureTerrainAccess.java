@@ -106,7 +106,7 @@ public interface OrigenFeatureTerrainAccess {
 
         private byte[] preparedPhysicalMaterials(int x, int z, NativeMarshPreparationLookup lookup) {
             lookup.prepare(marsh, x, z, 0);
-            return createPhysicalMaterials(x, z); // Original getter still runs exactly once.
+            return marsh.readOnlyMaterials(x, z);
         }
 
         private byte[] preparedAuthoredView(byte[] authored, int x, int z, NativeMarshPreparationLookup lookup) {
@@ -172,9 +172,15 @@ public interface OrigenFeatureTerrainAccess {
             return source.heightTransport();
         }
 
+        // Verification only reads the baseline. Public chunk requests still receive independent arrays.
+        private byte[] baseline(int cx, int cz) {
+            return source instanceof NativeMarshProjected nativeMarsh ? nativeMarsh.marsh.readOnlyMaterials(cx, cz)
+                : source.createPhysicalMaterials(cx, cz);
+        }
+
         @Override
         public byte[] createPhysicalMaterials(int cx, int cz) {
-            byte[] original = source.createPhysicalMaterials(cx, cz);
+            byte[] original = baseline(cx, cz);
             byte[] composed = hosted.createMaterialArray(cx, cz);
             requireIntrinsicChanges(original, composed, cx, cz, hosted);
             return composed;
@@ -195,12 +201,7 @@ public interface OrigenFeatureTerrainAccess {
         @Override
         public byte[] authoredView(byte[] authored, int blockX, int blockZ, Supplier<byte[]> physical, BitSet caves) {
             byte[] cells = physical.get();
-            requireIntrinsicChanges(
-                source.createPhysicalMaterials(blockX >> 4, blockZ >> 4),
-                cells,
-                blockX >> 4,
-                blockZ >> 4,
-                hosted);
+            requireIntrinsicChanges(baseline(blockX >> 4, blockZ >> 4), cells, blockX >> 4, blockZ >> 4, hosted);
             return intrinsicAuthoredView(
                 source.authoredView(authored, blockX, blockZ, physical, caves),
                 cells,
