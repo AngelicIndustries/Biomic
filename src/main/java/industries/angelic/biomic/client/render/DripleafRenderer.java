@@ -32,6 +32,8 @@ public final class DripleafRenderer implements ISimpleBlockRenderingHandler {
         tessellator.startDrawingQuads();
         tessellator.setNormal(0.0F, 1.0F, 0.0F);
         tessellator.setColorOpaque_F(1.0F, 1.0F, 1.0F);
+        // The small dripleaf item shows its leafy crown, not the bare stem below it.
+        if (block instanceof BlockSmallDripleaf) metadata |= BlockSmallDripleaf.UPPER_BIT;
         render(tessellator, block, metadata, 0.0D, 0.0D, 0.0D);
         tessellator.draw();
         GL11.glPopMatrix();

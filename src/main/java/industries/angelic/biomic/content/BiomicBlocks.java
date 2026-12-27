@@ -189,7 +189,10 @@ public final class BiomicBlocks {
         GameRegistry.registerBlock(CHALK_GRASS, "chalk_grass");
         GameRegistry.registerBlock(BIG_DRIPLEAF, "big_dripleaf");
         GameRegistry.registerBlock(BIG_DRIPLEAF_STEM, "big_dripleaf_stem");
-        GameRegistry.registerBlock(SMALL_DRIPLEAF, "small_dripleaf");
+        GameRegistry.registerBlock(
+            SMALL_DRIPLEAF,
+            industries.angelic.biomic.content.item.ItemBlockSmallDripleaf.class,
+            "small_dripleaf");
         GameRegistry.registerBlock(
             BiomicDripleafBlocks.WET_BIG_DRIPLEAF,
             industries.angelic.biomic.content.item.ItemBlockWetDripleaf.class,
