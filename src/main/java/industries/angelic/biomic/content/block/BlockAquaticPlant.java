@@ -21,6 +21,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import industries.angelic.biomic.Biomic;
 import industries.angelic.biomic.client.BiomicRenderIds;
+import industries.angelic.biomic.content.ports.PortBlocks;
 
 /** Water-preserving 1.7 representations of Origen's kelp, seagrass, coral, and coral-fan states. */
 public final class BlockAquaticPlant extends Block implements AquaticVariantBlock {
@@ -31,6 +32,7 @@ public final class BlockAquaticPlant extends Block implements AquaticVariantBloc
     private final String[] textures;
     private IIcon[] icons;
     private IIcon itemIcon;
+    private IIcon seaPalmTop;
 
     public BlockAquaticPlant(String name, Kind kind, String... textures) {
         super(Material.water);
@@ -156,12 +158,15 @@ public final class BlockAquaticPlant extends Block implements AquaticVariantBloc
             icons[index] = register.registerIcon(Biomic.MODID + ":" + textures[index]);
         }
         blockIcon = icons[0];
+        if (this == PortBlocks.ALGAE)
+            seaPalmTop = register.registerIcon(Biomic.MODID + ":" + textures[PortBlocks.SEA_PALM] + "_top");
         if (kind == Kind.SEAGRASS) itemIcon = register.registerIcon("biomic:seagrass_item");
     }
 
     @Override
     @SideOnly(Side.CLIENT)
     public IIcon getIcon(int side, int metadata) {
+        if (side == 1 && metadata == PortBlocks.SEA_PALM && seaPalmTop != null) return seaPalmTop;
         return itemIcon != null ? itemIcon : getPlantIcon(metadata);
     }
 

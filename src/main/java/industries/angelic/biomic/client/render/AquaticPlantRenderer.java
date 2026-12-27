@@ -9,7 +9,9 @@ import net.minecraft.world.IBlockAccess;
 import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
+import industries.angelic.biomic.client.render.LegacyBlockModelRenderer.Face;
 import industries.angelic.biomic.content.block.BlockAquaticPlant;
+import industries.angelic.biomic.content.ports.PortBlocks;
 
 /** Recreates the exact vanilla cross, seagrass, and floor-coral-fan model families on Forge 1.7. */
 public final class AquaticPlantRenderer implements ISimpleBlockRenderingHandler {
@@ -86,13 +88,16 @@ public final class AquaticPlantRenderer implements ISimpleBlockRenderingHandler 
     private static void render(Tessellator tessellator, BlockAquaticPlant block, int metadata, double originX,
         double originY, double originZ) {
         IIcon icon = block.getPlantIcon(metadata);
+        if (block == PortBlocks.ALGAE && metadata == PortBlocks.SEA_PALM) {
+            renderSeaPalm(tessellator, icon, block.getIcon(1, metadata), originX, originY, originZ);
+            return;
+        }
         switch (block.getKind()) {
             case KELP, CORAL_PLANT, PLANT -> renderCross(tessellator, icon, originX, originY, originZ);
             case WALL -> renderWall(tessellator, icon, metadata, originX, originY, originZ);
             case FLAT -> ShellModels.render(
                 tessellator,
-                industries.angelic.biomic.content.ports.PortBlocks.SHELLS[Math
-                    .min(metadata & 15, industries.angelic.biomic.content.ports.PortBlocks.SHELLS.length - 1)],
+                PortBlocks.SHELLS[Math.min(metadata & 15, PortBlocks.SHELLS.length - 1)],
                 originX,
                 originY,
                 originZ,
@@ -101,6 +106,21 @@ public final class AquaticPlantRenderer implements ISimpleBlockRenderingHandler 
             case SEA_PICKLE -> renderSeaPickles(tessellator, icon, metadata, originX, originY, originZ);
             case CORAL_FAN -> renderCoralFan(tessellator, icon, originX, originY, originZ);
         }
+    }
+
+    private static final Face[] PALM_SIDES = { Face.NORTH, Face.EAST, Face.SOUTH, Face.WEST };
+
+    // TFC packs the hanging fronds into the side sprite and the narrow stem beside the crown in the top sprite.
+    private static void renderSeaPalm(Tessellator tess, IIcon fronds, IIcon top, double x, double y, double z) {
+        for (Face side : PALM_SIDES) {
+            boolean north = side == Face.NORTH;
+            LegacyBlockModelRenderer
+                .face(tess, fronds, x, y, z, 2, 2, 2, 14, 13, 14, side, north ? 0 : 2, 0, north ? 13 : 14, 11, 0);
+            LegacyBlockModelRenderer.face(tess, top, x, y, z, 7, 0, 7, 9, 8, 9, side, 0, 0, 2, 8, 0);
+        }
+        LegacyBlockModelRenderer.face(tess, top, x, y, z, 2, 2, 2, 14, 13, 14, Face.UP, 2, 2, 14, 14, 0);
+        LegacyBlockModelRenderer.face(tess, top, x, y, z, 7, 0, 7, 9, 8, 9, Face.UP, 0, 0, 2, 2, 0);
+        LegacyBlockModelRenderer.face(tess, top, x, y, z, 7, 0, 7, 9, 8, 9, Face.DOWN, 0, 0, 2, 2, 0);
     }
 
     /**
