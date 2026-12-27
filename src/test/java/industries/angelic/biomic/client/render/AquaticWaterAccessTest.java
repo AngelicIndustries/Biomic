@@ -1,6 +1,7 @@
 package industries.angelic.biomic.client.render;
 
 import net.minecraft.block.Block;
+import net.minecraft.block.material.Material;
 import net.minecraft.init.Blocks;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.IBlockAccess;
@@ -11,6 +12,7 @@ import org.junit.Assert;
 import org.junit.Test;
 
 import industries.angelic.biomic.content.BiomicAquaticBlocks;
+import industries.angelic.biomic.content.ports.PortBlocks;
 
 public class AquaticWaterAccessTest {
 
@@ -51,6 +53,36 @@ public class AquaticWaterAccessTest {
                 Assert.assertFalse(water.isSideSolid(0, 64, 0, ForgeDirection.UP, true));
                 Assert.assertEquals(0xF000F0, water.getLightBrightnessForSkyBlocks(0, 64, 0, 0));
             }
+        }
+    }
+
+    @Test
+    public void neighboringWaterSamplesTheSameLevelForCornersAndFlowAsThePlantPass() {
+        for (Block plant : new Block[] { PortBlocks.ALGAE, PortBlocks.BARNACLES }) {
+            for (int metadata = 0; metadata < 16; metadata++) {
+                IBlockAccess world = new Cell(plant, metadata);
+                IBlockAccess flow = AquaticWaterAccess.forFlow(world, Material.water);
+                Assert.assertEquals(0, AquaticWaterAccess.fluidLevel(world, 0, 63, 0, metadata));
+                Assert.assertSame(Blocks.water, flow.getBlock(0, 63, 0));
+                Assert.assertEquals(0, flow.getBlockMetadata(0, 63, 0));
+                Assert.assertSame(flow, AquaticWaterAccess.forFlow(flow, Material.water));
+                Assert.assertEquals(metadata, world.getBlockMetadata(0, 63, 0));
+            }
+        }
+    }
+
+    @Test
+    public void realFluidLevelsArePreserved() {
+        for (int level = 0; level < 16; level++) {
+            IBlockAccess world = new Cell(Blocks.flowing_water, level);
+            Assert.assertEquals(level, AquaticWaterAccess.fluidLevel(world, 0, 63, 0, level));
+            Assert.assertEquals(
+                level,
+                AquaticWaterAccess.forFlow(world, Material.water)
+                    .getBlockMetadata(0, 63, 0));
+            IBlockAccess lava = new Cell(Blocks.flowing_lava, level);
+            Assert.assertSame(lava, AquaticWaterAccess.forFlow(lava, Material.lava));
+            Assert.assertEquals(level, AquaticWaterAccess.fluidLevel(lava, 0, 63, 0, level));
         }
     }
 

@@ -45,10 +45,11 @@ public enum Mixins implements IMixins {
             "minecraft.MixinChunk")),
     FENCES(new MixinBuilder("Fences join each other and gates as in modern Minecraft").setPhase(Phase.EARLY)
         .addCommonMixins("minecraft.MixinBlockFenceConnect")),
-    CLIENT(new MixinBuilder("Signs, Alpha grass and biome colors").setPhase(Phase.EARLY)
+    CLIENT(new MixinBuilder("Signs, Alpha grass, water surfaces and biome colors").setPhase(Phase.EARLY)
         .addClientMixins(
             "minecraft.MixinGuiEditSignWoodSign",
             "minecraft.MixinBlockGrassAlphaRendering",
+            "minecraft.MixinRenderBlocksAquaticWater",
             "minecraft.MixinChunkCacheBiomes",
             "minecraft.MixinVanillaBiomeColors",
             "minecraft.MixinEntityRendererTallClimate",
