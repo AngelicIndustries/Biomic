@@ -74,8 +74,15 @@ public final class RuDoublePlantRenderer implements ISimpleBlockRenderingHandler
         Tessellator tessellator = Tessellator.instance;
         tessellator.setBrightness(block.getMixedBrightnessForBlock(world, x, y, z));
         setColor(tessellator, plant.colorMultiplier(world, x, y, z));
+        IIcon icon = plant.worldIcon(metadata, x, y, z);
+        if (plant.duskLeaf() != null) {
+            renderer.drawCrossedSquares(icon, x, y, z, 1.0F);
+            if (!plant.isUpperHalf(metadata))
+                RuVariantPlantRenderer.renderDuskLeaves(tessellator, plant.duskLeaf(), x, y, z);
+            return true;
+        }
         double[] offset = plantOffset(x, z, 0.3D);
-        renderer.drawCrossedSquares(plant.getIcon(0, metadata), x + offset[0], y, z + offset[1], 1.0F);
+        renderer.drawCrossedSquares(icon, x + offset[0], y, z + offset[1], 1.0F);
         renderFlowerOverlay(tessellator, renderer, plant, metadata, x + offset[0], y, z + offset[1]);
         return true;
     }

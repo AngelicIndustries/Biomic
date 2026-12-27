@@ -318,7 +318,7 @@ public final class CaveDecorPass {
     }
 
     /**
-     * The twilight zone: plain lichens on the walls, ferns and vines at every mouth, snow and reindeer lichen when
+     * The twilight zone: plain lichens on exposed rock, ferns and vines at every mouth, snow and reindeer lichen when
      * cold, dead bushes and webs when arid.
      */
     private void mouth(Chunk3 c, List<Cell> order, float temperature, float rain) {
@@ -328,24 +328,22 @@ public final class CaveDecorPass {
             if (quota <= 0 || c.budget <= 0) return;
             if (!cell.mouth) continue;
             long h = hash(c, cell);
-            // Plain lichens (TFC's) on the light-side walls: cobblestone lichen where it is damp or cold, elegant
-            // sunburst lichen where it is dry; reindeer lichen clumps on cold floors.
+            // Keep the mouth quota and charge the floor budget even for patches wrapping onto walls.
             int rock = rockFaces(c, cell);
-            if (rock != 0 && !cell.floor
-                && unit(h >>> 24) < 0.3D
-                && vine(
-                    c,
-                    cell.x,
-                    cell.y,
-                    cell.z,
-                    arid ? "biomic:port_sunburst_lichen:0" : "biomic:port_cobblestone_lichen:0",
-                    rock)) {
-                quota--;
-                continue;
-            }
-            if (cold && cell.floor && unit(h >>> 32) < 0.3D && floorPlace(c, cell, "biomic:port_reindeer_lichen:0")) {
-                quota--;
-                continue;
+            boolean stoneFloor = cell.floor && c.physical.block(cell.x, cell.y - 1, cell.z)
+                .getMaterial() == Material.rock;
+            boolean stoneRoof = cell.ceiling && c.physical.block(cell.x, cell.y + 1, cell.z)
+                .getMaterial() == Material.rock;
+            if ((cell.floor ? stoneFloor || cold : rock != 0 || stoneRoof) && (!cell.floor || c.floorBudget > 0)
+                && unit(h >>> (cold && cell.floor ? 32 : 24)) < 0.3D) {
+                boolean reindeer = cold && (cell.floor || stoneRoof || (h & 1) == 0);
+                String id = reindeer ? "biomic:port_reindeer_lichen:0"
+                    : arid ? "biomic:port_sunburst_lichen:0" : "biomic:port_cobblestone_lichen:0";
+                if (rock != 0 ? vine(c, cell.x, cell.y, cell.z, id, rock) : set(c, cell.x, cell.y, cell.z, id)) {
+                    if (cell.floor) c.floorBudget--;
+                    quota--;
+                    continue;
+                }
             }
             if (cold) {
                 if (cell.floor && floorPlace(c, cell, "minecraft:snow_layer:" + (int) Math.floorMod(h, 2L))) quota--;

@@ -154,6 +154,12 @@ public final class RuImportedDecorationBlocks {
                         "imported_" + localName,
                         string(object, "side"),
                         string(object, "top"));
+                } else if (id.equals("regions_unexplored:duskmelon") || id.equals("regions_unexplored:cobalt_roots")) {
+                    block = new industries.angelic.biomic.content.block.BlockRuModelPlant(
+                        "imported_" + localName,
+                        string(object, "texture"),
+                        light,
+                        localName.equals("duskmelon"));
                 } else if (id.equals("regions_unexplored:ashen_grass")) {
                     block = new industries.angelic.biomic.content.block.BlockRuAshenGrass(
                         "imported_" + localName,

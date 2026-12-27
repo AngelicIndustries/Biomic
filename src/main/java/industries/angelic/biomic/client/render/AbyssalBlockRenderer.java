@@ -82,7 +82,8 @@ public final class AbyssalBlockRenderer implements ISimpleBlockRenderingHandler 
         int alternate, double x, double y, double z) {
         Model model = AbyssalModelGeometry.model(block.kind(), metadata, musselCount, alternate);
         if (model.crossed()) {
-            renderCross(tess, block.icon(model.crossTexture()), x, y, z);
+            tess.setColorOpaque_F(1, 1, 1);
+            AquaticPlantRenderer.renderCross(tess, block.icon(model.crossTexture()), x, y, z);
             return;
         }
         renderGeometry(tess, model, block::icon, x, y, z);
@@ -175,27 +176,6 @@ public final class AbyssalBlockRenderer implements ISimpleBlockRenderingHandler 
         tess.addVertexWithUV(0, 0, z, icon.getMinU(), icon.getMaxV());
         tess.addVertexWithUV(1, 0, z, icon.getMaxU(), icon.getMaxV());
         tess.addVertexWithUV(1, 1, z, icon.getMaxU(), icon.getMinV());
-    }
-
-    private static void renderCross(Tessellator tess, IIcon icon, double x, double y, double z) {
-        double[][] first = { { .8, 0, .8 }, { 15.2, 0, 15.2 }, { 15.2, 16, 15.2 }, { .8, 16, .8 } };
-        double[][] second = { { .8, 0, 15.2 }, { 15.2, 0, .8 }, { 15.2, 16, .8 }, { .8, 16, 15.2 } };
-        tess.setColorOpaque_F(1, 1, 1);
-        quadBoth(tess, icon, x, y, z, first);
-        quadBoth(tess, icon, x, y, z, second);
-    }
-
-    private static void quadBoth(Tessellator tess, IIcon icon, double x, double y, double z, double[][] points) {
-        double[][] uv = { { 0, 16 }, { 16, 16 }, { 16, 0 }, { 0, 0 } };
-        for (int pass = 0; pass < 2; pass++) for (int i = 0; i < 4; i++) {
-            int at = pass == 0 ? i : 3 - i;
-            tess.addVertexWithUV(
-                x + points[at][0] / 16D,
-                y + points[at][1] / 16D,
-                z + points[at][2] / 16D,
-                icon.getInterpolatedU(uv[at][0]),
-                icon.getInterpolatedV(uv[at][1]));
-        }
     }
 
     private static int alternate(int x, int y, int z) {

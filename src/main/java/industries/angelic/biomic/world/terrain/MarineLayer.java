@@ -11,7 +11,9 @@ import net.minecraft.init.Blocks;
 import net.minecraft.world.World;
 
 import industries.angelic.biomic.biome.origen.OrigenBiomeProfile;
+import industries.angelic.biomic.compat.flora.NativeMarineBlocks;
 import industries.angelic.biomic.content.BiomicAquaticBlocks;
+import industries.angelic.biomic.content.block.BlockAquaticPlant;
 import industries.angelic.biomic.content.ports.PortBlocks;
 import industries.angelic.biomic.world.WorldgenContext;
 
@@ -124,8 +126,8 @@ final class MarineLayer {
         for (int y = c.floorY + 1; y <= top; y++) {
             if (world.getBlock(c.x, y, c.z) != Blocks.water || world.getBlockMetadata(c.x, y, c.z) != 0) continue;
             for (int side = 0; side < 4; side++) {
-                int[] step = industries.angelic.biomic.content.block.BlockAquaticPlant.WALL_STEPS[side];
-                if (world.getBlock(c.x + step[0], y, c.z + step[1])
+                var step = net.minecraftforge.common.util.ForgeDirection.VALID_DIRECTIONS[side + 2];
+                if (world.getBlock(c.x + step.offsetX, y, c.z + step.offsetZ)
                     .getMaterial() != Material.rock) continue;
                 long h = hash(c.x * 31L + y, c.z, side);
                 if (bed && unit(h) < 0.5D) {
@@ -138,7 +140,7 @@ final class MarineLayer {
                     break;
                 }
                 if (barnacles && c.floorY + c.depth - y <= 4 && unit(h >>> 16) < 0.25D) {
-                    world.setBlock(c.x, y, c.z, PortBlocks.BARNACLES, side + 4 * (int) Math.floorMod(h >>> 24, 4L), 2);
+                    world.setBlock(c.x, y, c.z, PortBlocks.BARNACLES, side, 2);
                     count("biomic:port_barnacles");
                     break;
                 }
@@ -223,8 +225,7 @@ final class MarineLayer {
                     set(world, x, floor, z, Blocks.gravel, 0);
                 else if (ground == Blocks.sand && disk(x, z, 0x636c6179L, 48, 0.25D, 2, 5))
                     set(world, x, floor, z, Blocks.clay, 0);
-                else if (soft && sprinkle(x, z, 0x6c6574L, 0.004D))
-                    plant(world, DecorSlots.marine("sea_lettuce"), x, y, z, 0);
+                else if (soft && sprinkle(x, z, 0x6c6574L, 0.004D)) plant(world, DecorSlots.marine("sea_lettuce"), c);
                 else if (ground == Blocks.sand && c.depth <= 12 && sprinkle(x, z, 0x7368656cL, 0.003D)) port(
                     world,
                     PortBlocks.SEA_SHELL,
@@ -237,13 +238,13 @@ final class MarineLayer {
                 if (!soft || c.depth < 2 || c.depth > 12) return;
                 boolean warmMeadow = c.temperature >= 0.9F;
                 if (warmMeadow && patch(x, z, 0x67726170L, 24, 0.4D, 2, 4, 0.6D))
-                    plant(world, DecorSlots.marine("sea_grapes"), x, y, z, 0);
+                    plant(world, DecorSlots.marine("sea_grapes"), c);
                 else if (patch(x, z, 0x65656cL, 32, 0.65D, 4, 9, 0.72D)) {
                     // A matted floor under part of the meadow (Tropicraft's matted eel grass).
                     if (ground == Blocks.sand && sprinkle(x, z, 0x6d617474L, 0.4D))
                         set(world, x, floor, z, PortBlocks.MATTED_SEAGRASS, 0);
                     // Warm meadows are turtle grass with a third manatee grass (ported), temperate ones eelgrass.
-                    if (!warmMeadow) plant(world, DecorSlots.marine("eelgrass"), x, y, z, 0);
+                    if (!warmMeadow) plant(world, DecorSlots.marine("eelgrass"), c);
                     else port(
                         world,
                         PortBlocks.SEAGRASS,
@@ -262,7 +263,7 @@ final class MarineLayer {
                     int height = (int) Math.round(c.depth * (0.6D + 0.3D * unit(WorldgenContext.mix64(h))));
                     stalk(world, kelp, x, y, z, Math.max(1, Math.min(height, c.depth - 1)));
                 } else if (patch(x, z, 0x6b656c70L, 40, 0.75D, 8, 16, 1.0D) && sprinkle(x, z, 0x74616eL, 0.15D))
-                    plant(world, DecorSlots.marine("tangle"), x, y, z, 0);
+                    plant(world, DecorSlots.marine("tangle"), c);
             }
             case ROCKY -> {
                 walls(world, c, true);
@@ -272,20 +273,19 @@ final class MarineLayer {
                 else if (c.depth <= 2 && sprinkle(x, z, 0x67757477L, 0.2D))
                     port(world, PortBlocks.ALGAE, PortBlocks.GUTWEED, x, y, z);
                 else if (rock && c.depth <= 4 && sprinkle(x, z, 0x726f636bL, 0.5D))
-                    plant(world, DecorSlots.marine("rockweed"), x, y, z, 0);
+                    plant(world, DecorSlots.marine("rockweed"), c);
                 else if (rock && c.temperature < 0.9F && sprinkle(x, z, 0x72656461L, 0.08D))
-                    port(world, PortBlocks.ALGAE, PortBlocks.RED_ALGAE, x, y, z);
+                    floatingAlgae(world, c, PortBlocks.RED_ALGAE);
                 else if (rock && sprinkle(x, z, 0x75726368L, 0.004D))
                     port(world, PortBlocks.SEA_SHELL, PortBlocks.URCHIN, x, y, z);
                 else if (rock && patch(x, z, 0x77656564L, 12, 0.5D, 1, 2, 0.6D))
-                    plant(world, DecorSlots.marine("coral_weed"), x, y, z, 0);
-                else if (sprinkle(x, z, 0x6c6574L, 0.03D)) plant(world, DecorSlots.marine("sea_lettuce"), x, y, z, 0);
+                    plant(world, DecorSlots.marine("coral_weed"), c);
+                else if (sprinkle(x, z, 0x6c6574L, 0.03D)) plant(world, DecorSlots.marine("sea_lettuce"), c);
             }
             case REEF -> {
                 if (c.depth < 2) return;
                 if (ground == Blocks.sand && disk(x, z, 0x63736e64L, 32, 0.35D, 2, 5)) {
-                    set(world, x, floor, z, PortBlocks.CORAL_SAND, 0);
-                    ground = PortBlocks.CORAL_SAND;
+                    set(world, x, floor, z, NativeMarineBlocks.coralSand(), 0);
                 }
                 reef(world, c, floor, soft || rock, c.depth <= 18 ? 0.55D : 0.2D, 0.6D);
             }
@@ -294,9 +294,9 @@ final class MarineLayer {
                 if (c.depth >= 2 && reefPatch(x, z, 0x6c61676fL, 24, 0.3D) && reef(world, c, floor, true, 0.35D, 0.3D))
                     return;
                 if (ground == Blocks.sand && disk(x, z, 0x63736e64L, 32, 0.3D, 2, 5))
-                    set(world, x, floor, z, PortBlocks.CORAL_SAND, 0);
+                    set(world, x, floor, z, NativeMarineBlocks.coralSand(), 0);
                 if (soft && patch(x, z, 0x67726170L, 20, 0.55D, 2, 4, 0.6D))
-                    plant(world, DecorSlots.marine("sea_grapes"), x, y, z, 0);
+                    plant(world, DecorSlots.marine("sea_grapes"), c);
                 else if (soft && c.depth <= 4 && patch(x, z, 0x6c616773L, 16, 0.5D, 2, 5, 0.65D)) {
                     boolean fern = sprinkle(x, z, 0x7369636bL, 0.5D);
                     if (ground == Blocks.sand && sprinkle(x, z, 0x6d617474L, 0.4D))
@@ -318,9 +318,8 @@ final class MarineLayer {
                         y,
                         z);
                 } else if (c.depth >= 2 && sprinkle(x, z, 0x73617267L, 0.004D))
-                    port(world, PortBlocks.ALGAE, PortBlocks.SARGASSUM, x, y, z);
-                else if (rock && sprinkle(x, z, 0x6d6f7aL, 0.25D))
-                    plant(world, DecorSlots.marine("mozuku"), x, y, z, 0);
+                    floatingAlgae(world, c, PortBlocks.SARGASSUM);
+                else if (rock && sprinkle(x, z, 0x6d6f7aL, 0.25D)) plant(world, DecorSlots.marine("mozuku"), c);
                 else if (sprinkle(x, z, 0x7069636bL, 0.012D)) pickles(world, x, y, z);
             }
             case DEEP -> {
@@ -329,20 +328,15 @@ final class MarineLayer {
                 else if (ground == Blocks.sand && disk(x, z, 0x636c6179L, 48, 0.3D, 2, 5))
                     set(world, x, floor, z, Blocks.clay, 0);
                 else if (c.depth > 30 && patch(x, z, 0x676c6f77L, 48, 0.2D, 1, 2, 0.6D))
-                    plant(world, DecorSlots.marine("glow_coral"), x, y, z, -1);
+                    plant(world, DecorSlots.marine("glow_coral"), c);
                 else if (c.depth > 30 && patch(x, z, 0x62616d62L, 40, 0.25D, 1, 2, 0.5D))
-                    plant(world, DecorSlots.marine("bamboo_coral"), x, y, z, 0);
+                    plant(world, DecorSlots.marine("bamboo_coral"), c);
             }
             case POLAR -> {
                 if (ground == Blocks.sand && disk(x, z, 0x677276L, 24, 0.6D, 3, 8))
                     set(world, x, floor, z, Blocks.gravel, 0);
-                else if ((rock || ground == Blocks.gravel) && sprinkle(x, z, 0x706f6cL, 0.2D)) plant(
-                    world,
-                    c.depth <= 4 ? DecorSlots.marine("rockweed") : DecorSlots.marine("tangle"),
-                    x,
-                    y,
-                    z,
-                    0);
+                else if ((rock || ground == Blocks.gravel) && sprinkle(x, z, 0x706f6cL, 0.2D))
+                    plant(world, c.depth <= 4 ? DecorSlots.marine("rockweed") : DecorSlots.marine("tangle"), c);
             }
             case ESTUARY -> {
                 // Et Futurum Requiem's mud by default; the block palette decides.
@@ -362,7 +356,7 @@ final class MarineLayer {
                 else if (c.depth <= 6 && patch(x, z, 0x6f797374L, 20, 0.4D, 1, 3, 0.5D))
                     port(world, PortBlocks.SEA_SHELL, PortBlocks.OYSTER, x, y, z);
                 else if (soft && c.depth >= 1 && patch(x, z, 0x65656cL, 20, 0.5D, 2, 5, 0.65D))
-                    plant(world, DecorSlots.marine("eelgrass"), x, y, z, 0);
+                    plant(world, DecorSlots.marine("eelgrass"), c);
                 walls(world, c, false);
             }
             case FRESH -> {
@@ -370,7 +364,7 @@ final class MarineLayer {
                 List<String> plants = DecorSlots.marineList(
                     c.temperature >= 0.9F ? "fresh_warm" : c.temperature <= 0.3F ? "fresh_cold" : "fresh_temperate");
                 for (String id : plants) if (patch(x, z, id.hashCode(), 24, 0.35D, 2, 4, 0.55D)) {
-                    plant(world, id, x, y, z, 0);
+                    plant(world, id, c);
                     break;
                 }
             }
@@ -391,20 +385,21 @@ final class MarineLayer {
             int colour = (int) Math.floorMod(hash(Math.floorDiv(x, 6), Math.floorDiv(z, 6), 0x626f6d6dL), 5L);
             for (int i = 0; i < height; i++) set(world, x, y + i, z, BiomicAquaticBlocks.CORAL_BLOCK, colour);
             count("biomic:coral_block");
-            if (sprinkle(x, z, 0x746f70L, 0.6D)) coral(world, x, y + height, z, true);
+            if (sprinkle(x, z, 0x746f70L, 0.6D)) coral(world, c, y + height, true);
             return true;
         }
         if (overhang(world, x, y, z) && sprinkle(x, z, 0x73756eL, 0.5D)) {
-            plant(world, DecorSlots.marine("sun_polyps"), x, y, z, 0);
+            plant(world, DecorSlots.marine("sun_polyps"), c);
             return true;
         }
         if (!sprinkle(x, z, 0x636f766572L, cover)) return false;
-        coral(world, x, y, z, false);
+        coral(world, c, y, false);
         return true;
     }
 
     /** One coral of the zone's kinds on the floor or a bommie top; sea pickles now and then. */
-    private void coral(World world, int x, int y, int z, boolean onBommie) {
+    private void coral(World world, Water c, int y, boolean onBommie) {
+        int x = c.x, z = c.z;
         if (sprinkle(x, z, 0x7069636bL, 0.03D)) {
             pickles(world, x, y, z);
             return;
@@ -425,7 +420,7 @@ final class MarineLayer {
                 .getMaterial() != Material.water || !block.canPlaceBlockAt(world, x, y, z)) return;
             world.setBlock(x, y, z, block, kind % 5, 2);
             count(Block.blockRegistry.getNameForObject(block));
-        } else if (family == 1) plant(world, corals.get(kind % corals.size()), x, y, z, 0);
+        } else if (family == 1) plant(world, corals.get(kind % corals.size()), c);
         else port(world, PortBlocks.CORAL, kind % 7, x, y, z);
     }
 
@@ -521,18 +516,33 @@ final class MarineLayer {
         world.setBlock(x, y, z, block, meta, 2);
     }
 
-    /** A plant in the water cell; PMP's own canPlaceBlockAt decides. Metadata -1 takes the palette id's. */
-    private void plant(World world, String id, int x, int y, int z, int meta) {
+    /** Resolve the slot first so a pack's native alternatives keep their own placement rules. */
+    private void plant(World world, String id, Water c) {
         FloraPlants.Plant plant = FloraPlants.resolve(id);
-        if (plant == null || world.getBlock(x, y, z)
+        if (plant == null) return;
+        int meta = Math.max(0, plant.metadata);
+        int x = c.x, y = c.floorY + 1, z = c.z;
+        if (plant.block == PortBlocks.ALGAE && PortBlocks.ALGAE.isFloatingAlgae(meta)) {
+            floatingAlgae(world, c, meta);
+            return;
+        }
+        if (plant.block == PortBlocks.CORAL || plant.block == PortBlocks.SEA_SHELL) {
+            port(world, plant.block, meta, x, y, z);
+            return;
+        }
+        if (world.getBlock(x, y, z)
             .getMaterial() != Material.water
             || world.getBlock(x, y + 1, z)
-                .getMaterial() != Material.water)
-            return;
-        if (!plant.block.canPlaceBlockAt(world, x, y, z)) return;
-        // A slot's own metadata (a ported plant's variant) wins over the look's.
-        world.setBlock(x, y, z, plant.block, plant.metadata >= 0 ? plant.metadata : Math.max(0, meta), 2);
+                .getMaterial() != Material.water
+            || !plant.block.canPlaceBlockAt(world, x, y, z)) return;
+        world.setBlock(x, y, z, plant.block, meta, 2);
         if (world.getBlock(x, y, z) == plant.block) count(id);
+    }
+
+    private void floatingAlgae(World world, Water column, int species) {
+        int y = column.floorY + column.depth;
+        if (!BlockAquaticPlant.exposedSource(world, column.x, y, column.z)) return;
+        if (world.setBlock(column.x, y, column.z, PortBlocks.ALGAE, species, 2)) count("biomic:port_algae:" + species);
     }
 
     /** A ported water plant or shell in the water cell, on a solid floor. */
@@ -540,8 +550,9 @@ final class MarineLayer {
         if (world.getBlock(x, y, z)
             .getMaterial() != Material.water || world.getBlockMetadata(x, y, z) != 0
             || !World.doesBlockHaveSolidTopSurface(world, x, y - 1, z)) return;
-        world.setBlock(x, y, z, block, meta, 2);
-        count(Block.blockRegistry.getNameForObject(block) + ":" + meta);
+        var state = NativeMarineBlocks.underwater(world, x, y, z, block, meta);
+        if (world.setBlock(x, y, z, state.block(), state.metadata(), 2))
+            count(Block.blockRegistry.getNameForObject(state.block()) + ":" + state.metadata());
     }
 
     private void stalk(World world, String id, int x, int y, int z, int height) {

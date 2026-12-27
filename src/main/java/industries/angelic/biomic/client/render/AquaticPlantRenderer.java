@@ -39,7 +39,7 @@ public final class AquaticPlantRenderer implements ISimpleBlockRenderingHandler 
         tessellator.startDrawingQuads();
         tessellator.setNormal(0.0F, 1.0F, 0.0F);
         tessellator.setColorOpaque_F(1.0F, 1.0F, 1.0F);
-        render(tessellator, (BlockAquaticPlant) block, metadata, 0.0D, 0.0D, 0.0D);
+        render(tessellator, (BlockAquaticPlant) block, metadata, null, 0, 0, 0);
         tessellator.draw();
         GL11.glPopMatrix();
     }
@@ -57,7 +57,7 @@ public final class AquaticPlantRenderer implements ISimpleBlockRenderingHandler 
         Tessellator tessellator = Tessellator.instance;
         tessellator.setBrightness(block.getMixedBrightnessForBlock(world, x, y, z));
         tessellator.setColorOpaque_F(1.0F, 1.0F, 1.0F);
-        render(tessellator, (BlockAquaticPlant) block, world.getBlockMetadata(x, y, z), x, y, z);
+        render(tessellator, (BlockAquaticPlant) block, world.getBlockMetadata(x, y, z), world, x, y, z);
         return true;
     }
 
@@ -85,26 +85,43 @@ public final class AquaticPlantRenderer implements ISimpleBlockRenderingHandler 
         return renderId;
     }
 
-    private static void render(Tessellator tessellator, BlockAquaticPlant block, int metadata, double originX,
-        double originY, double originZ) {
+    private static void render(Tessellator tess, BlockAquaticPlant block, int metadata, IBlockAccess world, int x,
+        int y, int z) {
         IIcon icon = block.getPlantIcon(metadata);
-        if (block == PortBlocks.ALGAE && metadata == PortBlocks.SEA_PALM) {
-            renderSeaPalm(tessellator, icon, block.getIcon(1, metadata), originX, originY, originZ);
+        if (block == PortBlocks.ALGAE) {
+            if (metadata == PortBlocks.SEA_PALM) renderSeaPalm(tess, icon, block.getIcon(1, metadata), x, y, z);
+            else if (metadata == PortBlocks.GUTWEED) {
+                int tint = world == null ? net.minecraft.world.ColorizerGrass.getGrassColor(.5, 1)
+                    : industries.angelic.biomic.client.HostedBiomeColors.biome(world, x, y, z)
+                        .getBiomeGrassColor(x, y, z);
+                MarinePlantModels.gutweed(tess, icon, x, y, z, tint);
+            } else if (block.isFloatingAlgae(metadata)) {
+                boolean exposed = world == null || world.isAirBlock(x, y + 1, z);
+                MarinePlantModels.floatingAlgae(tess, icon, x, y, z, exposed);
+            }
+            return;
+        }
+        if (block == PortBlocks.SEAGRASS) {
+            renderSeagrass(tess, icon, x, y, z);
             return;
         }
         switch (block.getKind()) {
-            case KELP, CORAL_PLANT, PLANT -> renderCross(tessellator, icon, originX, originY, originZ);
-            case WALL -> renderWall(tessellator, icon, metadata, originX, originY, originZ);
+            case KELP, CORAL_PLANT, PLANT -> renderCross(tess, icon, x, y, z);
+            case WALL -> {
+                int faces = world == null ? 1 << 4 : BlockAquaticPlant.barnacleFaces(world, x, y, z);
+                for (int side = 0; side < 6; side++)
+                    if ((faces & (1 << side)) != 0) MarinePlantModels.barnacles(tess, block, side, x, y, z);
+            }
             case FLAT -> ShellModels.render(
-                tessellator,
+                tess,
                 PortBlocks.SHELLS[Math.min(metadata & 15, PortBlocks.SHELLS.length - 1)],
-                originX,
-                originY,
-                originZ,
-                ShellModels.turn((int) originX, (int) originY, (int) originZ));
-            case SEAGRASS -> renderSeagrass(tessellator, icon, originX, originY, originZ);
-            case SEA_PICKLE -> renderSeaPickles(tessellator, icon, metadata, originX, originY, originZ);
-            case CORAL_FAN -> renderCoralFan(tessellator, icon, originX, originY, originZ);
+                x,
+                y,
+                z,
+                ShellModels.turn(x, y, z));
+            case SEAGRASS -> renderSeagrass(tess, icon, x, y, z);
+            case SEA_PICKLE -> renderSeaPickles(tess, icon, metadata, x, y, z);
+            case CORAL_FAN -> renderCoralFan(tess, icon, x, y, z);
         }
     }
 
@@ -130,156 +147,92 @@ public final class AquaticPlantRenderer implements ISimpleBlockRenderingHandler 
     private static final int[][][] PICKLES = { { { 6, 6, 6 } }, { { 3, 3, 6 }, { 8, 8, 4 } },
         { { 6, 9, 6 }, { 2, 2, 4 }, { 8, 4, 6 } }, { { 2, 2, 6 }, { 9, 10, 4 }, { 9, 2, 6 }, { 2, 8, 7 } } };
 
-    /** A growth flat on its rock face, just off the face. */
-    private static void renderWall(Tessellator tessellator, IIcon icon, int metadata, double originX, double originY,
-        double originZ) {
-        double o = 0.02D;
-        Point[] p = switch (metadata & 3) {
-            case 0 -> new Point[] { new Point(1, 1, o), new Point(1, 0, o), new Point(0, 0, o), new Point(0, 1, o) };
-            case 1 -> new Point[] { new Point(0, 1, 1 - o), new Point(0, 0, 1 - o), new Point(1, 0, 1 - o),
-                new Point(1, 1, 1 - o) };
-            case 2 -> new Point[] { new Point(o, 1, 0), new Point(o, 0, 0), new Point(o, 0, 1), new Point(o, 1, 1) };
-            default -> new Point[] { new Point(1 - o, 1, 1), new Point(1 - o, 0, 1), new Point(1 - o, 0, 0),
-                new Point(1 - o, 1, 0) };
-        };
-        uvQuad(tessellator, icon, originX, originY, originZ, p[0], p[1], p[2], p[3], 0, 0, 16, 16);
-    }
-
-    private static void renderSeaPickles(Tessellator tessellator, IIcon icon, int metadata, double originX,
-        double originY, double originZ) {
+    private static void renderSeaPickles(Tessellator tess, IIcon icon, int metadata, double x, double y, double z) {
+        // Vanilla chooses one of four equally weighted Y rotations for the entire cluster.
+        long seed = (long) ((int) x * 3129871) ^ ((long) z * 116129781L) ^ (int) y;
+        seed = (seed * seed * 42317861L + seed * 11L) >> 16;
+        var random = new industries.angelic.biomic.world.modern.noise.ModernLegacyRandom(seed);
+        int rotation = (Math.abs((int) random.nextLong()) & 3) * 90;
         for (int[] pickle : PICKLES[Math.min(3, metadata & 15)]) {
             double x0 = pickle[0], z0 = pickle[1], h = pickle[2], x1 = x0 + 4, z1 = z0 + 4;
-            uvQuad(
-                tessellator,
-                icon,
-                originX,
-                originY,
-                originZ,
-                point(x1, h, z0),
-                point(x1, 0, z0),
-                point(x0, 0, z0),
-                point(x0, h, z0),
-                4,
-                5,
-                8,
-                5 + h); // north
-            uvQuad(
-                tessellator,
-                icon,
-                originX,
-                originY,
-                originZ,
-                point(x0, h, z1),
-                point(x0, 0, z1),
-                point(x1, 0, z1),
-                point(x1, h, z1),
-                0,
-                5,
-                4,
-                5 + h); // south
-            uvQuad(
-                tessellator,
-                icon,
-                originX,
-                originY,
-                originZ,
-                point(x0, h, z0),
-                point(x0, 0, z0),
-                point(x0, 0, z1),
-                point(x0, h, z1),
-                8,
-                5,
-                12,
-                5 + h); // west
-            uvQuad(
-                tessellator,
-                icon,
-                originX,
-                originY,
-                originZ,
-                point(x1, h, z1),
-                point(x1, 0, z1),
-                point(x1, 0, z0),
-                point(x1, h, z0),
-                12,
-                5,
-                16,
-                5 + h); // east
-            uvQuad(
-                tessellator,
-                icon,
-                originX,
-                originY,
-                originZ,
-                point(x0, h, z0),
-                point(x0, h, z1),
-                point(x1, h, z1),
-                point(x1, h, z0),
-                4,
-                1,
-                8,
-                5); // up
-            uvQuad(
-                tessellator,
-                icon,
-                originX,
-                originY,
-                originZ,
-                point(x0, 0, z1),
-                point(x0, 0, z0),
-                point(x1, 0, z0),
-                point(x1, 0, z1),
-                8,
-                1,
-                12,
-                5); // down
-            // Tentacles: two crossed planes, 45 degrees about the body's own axis, a little wider (rescaled).
-            // A 1-pixel plane rescaled by the square root of two, on the diagonal: half a pixel along x and z.
-            double cx = x0 + 2, cz = z0 + 2, top = h + 2.7, bottom = h - 0.8, d = 0.5D;
-            uvQuad(
-                tessellator,
-                icon,
-                originX,
-                originY,
-                originZ,
-                point(cx - d, top, cz - d),
-                point(cx - d, bottom, cz - d),
-                point(cx + d, bottom, cz + d),
-                point(cx + d, top, cz + d),
-                1,
-                0,
-                3,
-                5);
-            uvQuad(
-                tessellator,
-                icon,
-                originX,
-                originY,
-                originZ,
-                point(cx - d, top, cz + d),
-                point(cx - d, bottom, cz + d),
-                point(cx + d, bottom, cz - d),
-                point(cx + d, top, cz - d),
-                13,
-                0,
-                15,
-                5);
+            pickleFace(tess, icon, x, y, z, x0, 0, z0, x1, h, z1, Face.NORTH, 4, 5, 8, 5 + h, rotation);
+            pickleFace(tess, icon, x, y, z, x0, 0, z0, x1, h, z1, Face.SOUTH, 0, 5, 4, 5 + h, rotation);
+            pickleFace(tess, icon, x, y, z, x0, 0, z0, x1, h, z1, Face.WEST, 8, 5, 12, 5 + h, rotation);
+            pickleFace(tess, icon, x, y, z, x0, 0, z0, x1, h, z1, Face.EAST, 12, 5, 16, 5 + h, rotation);
+            pickleFace(tess, icon, x, y, z, x0, 0, z0, x1, h, z1, Face.UP, 4, 1, 8, 5, rotation);
+            pickleFace(tess, icon, x, y, z, x0, 0, z0, x1, h, z1, Face.DOWN, 8, 1, 12, 5, rotation);
+            // The cap's transparent center reveals a second upward face just below the rim.
+            pickleFace(tess, icon, x, y, z, x0, h - .05, z0, x1, h - .05, z1, Face.UP, 8, 1, 12, 5, rotation);
+
+            double cx = x0 + 2, cz = z0 + 2, top = h + 2.7, bottom = h - .8;
+            pickleTentacle(tess, icon, x, y, z, cx, cz, bottom, top, Face.NORTH, 1, 3, rotation);
+            pickleTentacle(tess, icon, x, y, z, cx, cz, bottom, top, Face.SOUTH, 3, 1, rotation);
+            pickleTentacle(tess, icon, x, y, z, cx, cz, bottom, top, Face.WEST, 13, 15, rotation);
+            pickleTentacle(tess, icon, x, y, z, cx, cz, bottom, top, Face.EAST, 15, 13, rotation);
         }
     }
 
-    /** A double-sided quad (top-left, bottom-left, bottom-right, top-right) with an explicit UV rectangle in pixels. */
-    private static void uvQuad(Tessellator tessellator, IIcon icon, double originX, double originY, double originZ,
-        Point a, Point b, Point c, Point d, double u0, double v0, double u1, double v1) {
-        Point[] points = { a, b, c, d };
-        double[][] texture = { { u0, v0 }, { u0, v1 }, { u1, v1 }, { u1, v0 } };
-        for (int index = 0; index < 4; index++)
-            addVertex(tessellator, icon, originX, originY, originZ, points[index], texture[index]);
-        for (int index = 3; index >= 0; index--)
-            addVertex(tessellator, icon, originX, originY, originZ, points[index], texture[index]);
+    private static void pickleFace(Tessellator tess, IIcon icon, double x, double y, double z, double x0, double y0,
+        double z0, double x1, double y1, double z1, Face face, double u0, double v0, double u1, double v1,
+        int rotation) {
+        LegacyBlockModelRenderer.face(
+            tess,
+            icon,
+            x,
+            y,
+            z,
+            x0,
+            y0,
+            z0,
+            x1,
+            y1,
+            z1,
+            face,
+            u0,
+            v0,
+            u1,
+            v1,
+            0,
+            LegacyBlockModelRenderer.Axis.NONE,
+            0,
+            0,
+            0,
+            0,
+            false,
+            rotation);
     }
 
-    private static void renderCross(Tessellator tessellator, IIcon icon, double originX, double originY,
-        double originZ) {
+    private static void pickleTentacle(Tessellator tess, IIcon icon, double x, double y, double z, double cx, double cz,
+        double bottom, double top, Face face, int u0, int u1, int rotation) {
+        double dx = face == Face.NORTH || face == Face.SOUTH ? .5 : 0, dz = .5 - dx;
+        LegacyBlockModelRenderer.face(
+            tess,
+            icon,
+            x,
+            y,
+            z,
+            cx - dx,
+            bottom,
+            cz - dz,
+            cx + dx,
+            top,
+            cz + dz,
+            face,
+            u0,
+            0,
+            u1,
+            5,
+            0,
+            LegacyBlockModelRenderer.Axis.Y,
+            45,
+            cx,
+            8,
+            cz,
+            true,
+            rotation);
+    }
+
+    static void renderCross(Tessellator tessellator, IIcon icon, double originX, double originY, double originZ) {
         // The 0.8..15.2 inset and diagonal endpoints are vanilla block/cross after its rescaled 45-degree rotation.
         verticalQuad(
             tessellator,
@@ -407,36 +360,27 @@ public final class AquaticPlantRenderer implements ISimpleBlockRenderingHandler 
             0);
     }
 
+    private static final double[][] VERTICAL_UV = { { 0, 16 }, { 16, 16 }, { 16, 0 }, { 0, 0 } };
+
     private static void verticalQuad(Tessellator tessellator, IIcon icon, double originX, double originY,
         double originZ, Point a, Point b, Point c, Point d) {
-        quad(tessellator, icon, originX, originY, originZ, a, b, c, d, 0);
+        // Each visible face has its own left edge. Reverse U with the winding and keep the tips at V=0.
+        Point[] points = { a, b, c, d };
+        for (int i = 0; i < 4; i++) addVertex(tessellator, icon, originX, originY, originZ, points[i], VERTICAL_UV[i]);
+        for (int i = 3; i >= 0; i--)
+            addVertex(tessellator, icon, originX, originY, originZ, points[i], VERTICAL_UV[i ^ 1]);
     }
 
     private static void horizontalRotated(Tessellator tessellator, IIcon icon, double originX, double originY,
         double originZ, Point a, Point b, Point c, Point d, Point pivot, Axis axis, double angle, int textureRotation) {
-        quad(
-            tessellator,
-            icon,
-            originX,
-            originY,
-            originZ,
-            rotate(a, pivot, axis, angle),
-            rotate(b, pivot, axis, angle),
-            rotate(c, pivot, axis, angle),
-            rotate(d, pivot, axis, angle),
-            textureRotation);
-    }
-
-    private static void quad(Tessellator tessellator, IIcon icon, double originX, double originY, double originZ,
-        Point a, Point b, Point c, Point d, int textureRotation) {
-        Point[] points = { a, b, c, d };
-        double[][] texture = { { 0, 16 }, { 16, 16 }, { 16, 0 }, { 0, 0 } };
-        int offset = Math.floorMod(textureRotation / 90, 4);
-        for (int index = 0; index < 4; index++) {
-            addVertex(tessellator, icon, originX, originY, originZ, points[index], texture[(index + offset) & 3]);
-        }
-        for (int index = 3; index >= 0; index--) {
-            addVertex(tessellator, icon, originX, originY, originZ, points[index], texture[(index + offset) & 3]);
+        // Corners run NW, NE, SE, SW. The down face's flipped V and opposite rotation
+        // give it the same UV at each physical corner as the up face.
+        Point[] points = { rotate(a, pivot, axis, angle), rotate(b, pivot, axis, angle), rotate(c, pivot, axis, angle),
+            rotate(d, pivot, axis, angle) };
+        double[][] uv = LegacyBlockModelRenderer.uvs(0, 0, 16, 16, textureRotation);
+        for (int pass = 0; pass < 2; pass++) for (int i = 0; i < 4; i++) {
+            int at = pass == 0 ? i : 3 - i;
+            addVertex(tessellator, icon, originX, originY, originZ, points[at], uv[(4 - at) & 3]);
         }
     }
 

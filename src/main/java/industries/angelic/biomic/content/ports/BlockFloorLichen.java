@@ -1,30 +1,63 @@
 package industries.angelic.biomic.content.ports;
 
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockBush;
-import net.minecraft.block.material.Material;
+import java.util.Random;
 
+import net.minecraft.block.material.Material;
+import net.minecraft.client.renderer.texture.IIconRegister;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.item.Item;
+import net.minecraft.util.IIcon;
+import net.minecraft.world.IBlockAccess;
+
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 import industries.angelic.biomic.Biomic;
 
-/** Reindeer lichen in clumps on cold cave-mouth floors (TFC's): a small cross on rock, gravel or soil. */
-public final class BlockFloorLichen extends BlockBush {
+/** Reindeer lichen. Metadata zero still covers the ground in existing worlds. */
+public final class BlockFloorLichen extends BlockWallLichen {
+
+    @SideOnly(Side.CLIENT)
+    private IIcon hanging;
 
     BlockFloorLichen(String name, String texture) {
-        super(Material.plants);
-        setBlockName(Biomic.MODID + "." + name);
-        setBlockTextureName(Biomic.MODID + ":" + texture);
+        super(name, texture);
         setHardness(0.0F);
-        setStepSound(soundTypeGrass);
-        float f = 0.35F;
-        setBlockBounds(0.5F - f, 0.0F, 0.5F - f, 0.5F + f, 0.4F, 0.5F + f);
     }
 
     @Override
-    protected boolean canPlaceBlockOn(Block ground) {
-        Material material = ground.getMaterial();
-        return material == Material.rock || material == Material.ground
+    protected boolean supportsFloor(IBlockAccess world, int x, int y, int z) {
+        Material material = world.getBlock(x, y - 1, z)
+            .getMaterial();
+        return (material == Material.rock || material == Material.ground
             || material == Material.grass
             || material == Material.sand
-            || material == Material.craftedSnow;
+            || material == Material.craftedSnow) && super.supportsFloor(world, x, y, z);
+    }
+
+    @Override
+    public boolean isLadder(IBlockAccess world, int x, int y, int z, EntityLivingBase entity) {
+        return false;
+    }
+
+    @Override
+    public int quantityDropped(Random random) {
+        return 1;
+    }
+
+    @Override
+    public Item getItemDropped(int meta, Random random, int fortune) {
+        return Item.getItemFromBlock(this);
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public void registerBlockIcons(IIconRegister register) {
+        super.registerBlockIcons(register);
+        hanging = register.registerIcon(Biomic.MODID + ":ports/tfc_reindeer_lichen_hanging");
+    }
+
+    @SideOnly(Side.CLIENT)
+    public IIcon hanging() {
+        return hanging;
     }
 }

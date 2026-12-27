@@ -91,6 +91,22 @@ public final class BlockAquaticPlant extends Block implements AquaticVariantBloc
             .getMaterial() == Material.water && canBlockStay(world, x, y, z);
     }
 
+    public boolean isFloatingAlgae(int metadata) {
+        return this == PortBlocks.ALGAE && (metadata == PortBlocks.SARGASSUM || metadata == PortBlocks.RED_ALGAE);
+    }
+
+    // Floating algae occupy the exposed source cell, so shallow patches also work in one block of water.
+    public static boolean exposedSource(IBlockAccess world, int x, int y, int z) {
+        return world.getBlock(x, y, z) == net.minecraft.init.Blocks.water && world.getBlockMetadata(x, y, z) == 0
+            && world.isAirBlock(x, y + 1, z);
+    }
+
+    @Override
+    public boolean canReplace(World world, int x, int y, int z, int side, ItemStack stack) {
+        if (stack != null && isFloatingAlgae(stack.getItemDamage())) return exposedSource(world, x, y, z);
+        return super.canReplace(world, x, y, z, side, stack);
+    }
+
     @Override
     public boolean canBlockStay(World world, int x, int y, int z) {
         int metadata = world.getBlockMetadata(x, y, z);
@@ -99,12 +115,10 @@ public final class BlockAquaticPlant extends Block implements AquaticVariantBloc
             return below == this && world.getBlockMetadata(x, y - 1, z) == 1;
         }
         if (kind == Kind.KELP && below == this) return true;
-        if (kind == Kind.WALL) {
-            int[] step = WALL_STEPS[metadata & 3];
-            ForgeDirection face = ForgeDirection.VALID_DIRECTIONS[WALL_FACES[metadata & 3]];
-            return world.getBlock(x + step[0], y, z + step[1])
-                .isSideSolid(world, x + step[0], y, z + step[1], face);
-        }
+        if (kind == Kind.WALL) return barnacleFaces(world, x, y, z) != 0;
+        // Check the block too. During placement the metadata here can still be the fluid level.
+        if (isFloatingAlgae(metadata) && world.getBlock(x, y, z) == this && world.isAirBlock(x, y + 1, z)) return true;
+        // Previously generated submerged algae retain their original floor support.
         return below.isSideSolid(world, x, y - 1, z, ForgeDirection.UP);
     }
 
@@ -175,9 +189,19 @@ public final class BlockAquaticPlant extends Block implements AquaticVariantBloc
         return icons[kind == Kind.WALL ? Math.min(icons.length - 1, (metadata >> 2) & 3) : normalize(metadata)];
     }
 
-    /** WALL: the step to the support for each side, and the support's face toward the plant (ForgeDirection). */
-    public static final int[][] WALL_STEPS = { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } };
-    private static final int[] WALL_FACES = { 3, 2, 5, 4 };
+    // Reconstruct the attachment mask from neighbours. Old metadata encoded a single wall and a sprite index.
+    private static final ForgeDirection[] SUPPORTS = { ForgeDirection.NORTH, ForgeDirection.SOUTH, ForgeDirection.WEST,
+        ForgeDirection.EAST, ForgeDirection.DOWN, ForgeDirection.UP };
+
+    public static int barnacleFaces(IBlockAccess world, int x, int y, int z) {
+        int mask = 0;
+        for (int side = 0; side < SUPPORTS.length; side++) {
+            ForgeDirection step = SUPPORTS[side];
+            if (world.isSideSolid(x + step.offsetX, y + step.offsetY, z + step.offsetZ, step.getOpposite(), false))
+                mask |= 1 << side;
+        }
+        return mask;
+    }
 
     @Override
     @SideOnly(Side.CLIENT)
@@ -190,7 +214,7 @@ public final class BlockAquaticPlant extends Block implements AquaticVariantBloc
 
     @Override
     public int getVariantCount() {
-        return textures.length;
+        return kind == Kind.WALL ? 1 : textures.length;
     }
 
     @Override
@@ -200,7 +224,7 @@ public final class BlockAquaticPlant extends Block implements AquaticVariantBloc
 
     private int normalize(int metadata) {
         int normalized = metadata & 15;
-        return normalized < textures.length ? normalized : 0;
+        return normalized < getVariantCount() ? normalized : 0;
     }
 
     private static boolean touchesWater(World world, int x, int y, int z) {
@@ -226,10 +250,7 @@ public final class BlockAquaticPlant extends Block implements AquaticVariantBloc
         PLANT,
         /** A ported thing lying on the sea floor (shells): a small model; it drops itself. */
         FLAT,
-        /**
-         * A ported growth on a rock face (barnacles): metadata is the support side (0 north, 1 south, 2 west,
-         * 3 east) plus four times the variant.
-         */
+        /** A layered growth attached to adjacent solid faces. */
         WALL;
 
         private boolean isCoral() {

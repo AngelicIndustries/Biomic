@@ -10,8 +10,10 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
 import industries.angelic.biomic.content.gardens.BlockSoulSpore;
+import industries.angelic.biomic.content.gardens.GardensContent;
+import industries.angelic.biomic.world.modern.noise.ModernLegacyRandom;
 
-/** Cross renderer retaining the pinned model's vertical flip for ceiling-grown normal and glowing spores. */
+/** Gardens crossed models with mirrored variants and independent ceiling flips. */
 public final class GardensSoulSporeRenderer implements ISimpleBlockRenderingHandler {
 
     private final int renderId;
@@ -28,7 +30,7 @@ public final class GardensSoulSporeRenderer implements ISimpleBlockRenderingHand
         tess.startDrawingQuads();
         tess.setNormal(0, 1, 0);
         tess.setColorOpaque_F(1, 1, 1);
-        crossed(tess, block.getIcon(0, metadata), 0, 0, 0, false);
+        crossed(tess, block.getIcon(0, metadata), 0, 0, 0, false, false);
         tess.draw();
         GL11.glPopMatrix();
     }
@@ -42,7 +44,8 @@ public final class GardensSoulSporeRenderer implements ISimpleBlockRenderingHand
         tess.setBrightness(block.getMixedBrightnessForBlock(world, x, y, z));
         int color = block.colorMultiplier(world, x, y, z);
         tess.setColorOpaque_F((color >> 16 & 255) / 255F, (color >> 8 & 255) / 255F, (color & 255) / 255F);
-        crossed(tess, icon, x, y, z, ((BlockSoulSpore) block).flipModel(metadata));
+        boolean ceiling = block instanceof BlockSoulSpore spore && spore.flipModel(metadata);
+        crossed(tess, icon, x, y, z, ceiling, mirrored(block, metadata, x, y, z));
         return true;
     }
 
@@ -56,6 +59,14 @@ public final class GardensSoulSporeRenderer implements ISimpleBlockRenderingHand
         return renderId;
     }
 
+    static boolean mirrored(Block block, int metadata, int x, int y, int z) {
+        // Double plants seed both halves from their lower block. Each spore has its own variant.
+        if (block == GardensContent.TALL_BLISTERCROWN && (metadata & 8) != 0) y--;
+        long seed = (long) (x * 3129871) ^ ((long) z * 116129781L) ^ y;
+        seed = (seed * seed * 42317861L + seed * 11L) >> 16;
+        return (new ModernLegacyRandom(seed).nextLong() & 1L) != 0;
+    }
+
     static double[] verticalUvs(IIcon icon, boolean ceiling) {
         return verticalUvs(icon.getMinV(), icon.getMaxV(), ceiling);
     }
@@ -64,8 +75,11 @@ public final class GardensSoulSporeRenderer implements ISimpleBlockRenderingHand
         return ceiling ? new double[] { maxV, minV } : new double[] { minV, maxV };
     }
 
-    private static void crossed(Tessellator tess, IIcon icon, double x, double y, double z, boolean ceiling) {
-        double min = x + .05, max = x + .95, minZ = z + .05, maxZ = z + .95, u0 = icon.getMinU(), u1 = icon.getMaxU();
+    private static void crossed(Tessellator tess, IIcon icon, double x, double y, double z, boolean ceiling,
+        boolean mirrored) {
+        double min = x + .05, max = x + .95, minZ = z + .05, maxZ = z + .95;
+        double u0 = mirrored ? icon.getMaxU() : icon.getMinU();
+        double u1 = mirrored ? icon.getMinU() : icon.getMaxU();
         double[] v = verticalUvs(icon, ceiling);
         plane(tess, min, y, minZ, max, y + 1, maxZ, u0, u1, v[0], v[1]);
         plane(tess, min, y, maxZ, max, y + 1, minZ, u0, u1, v[0], v[1]);

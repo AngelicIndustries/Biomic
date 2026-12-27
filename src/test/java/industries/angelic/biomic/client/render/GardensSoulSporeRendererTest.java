@@ -1,6 +1,7 @@
 package industries.angelic.biomic.client.render;
 
 import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -24,5 +25,24 @@ public class GardensSoulSporeRendererTest {
         assertFalse(GardensContent.SOUL_SPORE.flipModel(BlockSoulSpore.TOP));
         assertTrue(GardensContent.GLOWING_SOUL_SPORE.flipModel(BlockSoulSpore.DOWN));
         assertFalse(GardensContent.GLOWING_SOUL_SPORE.flipModel(0));
+    }
+
+    @Test
+    public void mirroredModelsVaryByPositionAndAgreeAcrossBlistercrownHalves() {
+        assertEquals(GardensContent.SOUL_SPORE.getRenderType(), GardensContent.TALL_BLISTERCROWN.getRenderType());
+        boolean normal = false, mirrored = false;
+        for (int x = -16; x < 16; x++) {
+            boolean lower = GardensSoulSporeRenderer.mirrored(GardensContent.TALL_BLISTERCROWN, 0, x, 62, 13);
+            assertEquals(lower, GardensSoulSporeRenderer.mirrored(GardensContent.TALL_BLISTERCROWN, 8, x, 63, 13));
+            assertEquals(
+                lower,
+                GardensSoulSporeRenderer.mirrored(GardensContent.SOUL_SPORE, BlockSoulSpore.TOP, x, 62, 13));
+            assertEquals(
+                lower,
+                GardensSoulSporeRenderer.mirrored(GardensContent.GLOWING_SOUL_SPORE, BlockSoulSpore.DOWN, x, 62, 13));
+            normal |= !lower;
+            mirrored |= lower;
+        }
+        assertTrue(normal && mirrored);
     }
 }

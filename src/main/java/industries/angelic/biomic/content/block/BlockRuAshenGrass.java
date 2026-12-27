@@ -14,7 +14,7 @@ import industries.angelic.biomic.world.modern.ModernStateCompatibility;
 public final class BlockRuAshenGrass extends BlockRuPlant {
 
     public BlockRuAshenGrass(String name, String texture) {
-        super(name, texture);
+        super(name, texture, "ru_variants/ashen_grass_smouldering", 0xFFFFFF);
         setBlockBounds(.125F, 0, .125F, .875F, .625F, .875F);
     }
 

@@ -4,8 +4,11 @@ import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.world.World;
+import net.minecraftforge.common.util.BlockSnapshot;
 import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.event.ForgeEventFactory;
 
 import industries.angelic.biomic.content.block.AquaticVariantBlock;
 import industries.angelic.biomic.content.block.BlockAquaticPlant;
@@ -30,6 +33,25 @@ public final class ItemBlockAquaticVariant extends ItemBlock {
     @Override
     public String getUnlocalizedName(ItemStack stack) {
         return super.getUnlocalizedName() + "." + variants.getVariantName(stack.getItemDamage());
+    }
+
+    /** Like lily pads, floating algae can be placed directly on open water from the shore. */
+    @Override
+    public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
+        if (!(variants instanceof BlockAquaticPlant plant) || !plant.isFloatingAlgae(stack.getItemDamage())
+            || stack.stackSize == 0) return stack;
+        MovingObjectPosition hit = getMovingObjectPositionFromPlayer(world, player, true);
+        if (hit == null || hit.typeOfHit != MovingObjectPosition.MovingObjectType.BLOCK) return stack;
+        int x = hit.blockX, y = hit.blockY, z = hit.blockZ;
+        if (!BlockAquaticPlant.exposedSource(world, x, y, z) || !world.canMineBlock(player, x, y, z)
+            || !player.canPlayerEdit(x, y, z, hit.sideHit, stack)) return stack;
+        BlockSnapshot previous = BlockSnapshot.getBlockSnapshot(world, x, y, z);
+        if (world.setBlock(x, y, z, plant, stack.getItemDamage(), 3)) {
+            if (ForgeEventFactory.onPlayerBlockPlace(player, previous, ForgeDirection.UP)
+                .isCanceled()) previous.restore(true, false);
+            else if (!player.capabilities.isCreativeMode) stack.stackSize--;
+        }
+        return stack;
     }
 
     record WallPlacement(int species, boolean dead) {}

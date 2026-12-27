@@ -69,6 +69,9 @@ public final class ModernStateCompatibility {
             }
             if (industries.angelic.biomic.content.RuCaveModelData.handles(imported))
                 return industries.angelic.biomic.content.RuCaveModelData.state(imported, metadata);
+            if ("regions_unexplored:duskmelon".equals(imported)) return imported + "[age="
+                + industries.angelic.biomic.content.RuDecorationPaletteMetadata.duskmelonAge(metadata)
+                + "]";
             if ("regions_unexplored:ashen_grass".equals(imported) || "regions_unexplored:ashen_dirt".equals(imported))
                 return imported + "[smouldering=" + ((metadata & 1) != 0) + "]";
             if (block instanceof industries.angelic.biomic.content.block.BlockSaguaro) {

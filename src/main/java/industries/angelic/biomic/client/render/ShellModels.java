@@ -28,11 +28,9 @@ import industries.angelic.biomic.Biomic;
  */
 public final class ShellModels {
 
-    private record Face(String dir, float[] uv, int rotation, String texture) {}
+    record Face(float[][] vertices, double[][] uv, String texture) {}
 
-    private record Element(float[] from, float[] to, List<Face> faces) {}
-
-    private record Model(List<Element> elements, Map<String, String> textures) {}
+    record Model(List<Face> faces, Map<String, String> textures) {}
 
     private static final Map<String, Model> MODELS = new HashMap<>();
     private static final Map<String, IIcon> ICONS = new HashMap<>();
@@ -45,6 +43,9 @@ public final class ShellModels {
     public static void registerIcons(IIconRegister register, String[] kinds) {
         // A resource reload may bring other textures: their outlines are read again.
         MASKS.clear();
+        MODELS.clear();
+        // Load every variant here, before parallel chunk builders start reading the cache.
+        for (int i = 0; i < 6; i++) model("tfc_driftwood_" + i);
         for (String kind : kinds) {
             icon(register, "biomic:ports/" + kind);
             Model model = model(kind);
@@ -60,12 +61,17 @@ public final class ShellModels {
     public static void render(Tessellator tess, String kind, double x, double y, double z, int turn) {
         Model model = model(kind);
         if (model != null) {
-            if (kind.startsWith("tfc_driftwood")) model = model("tfc_driftwood_" + turn % 6);
+            if (kind.startsWith("tfc_driftwood")) model = model("tfc_driftwood_" + driftwoodVariant(turn));
             renderModel(tess, model, x, y, z, turn);
             return;
         }
         IIcon icon = ICONS.get("biomic:ports/" + kind);
         if (icon != null) renderSprite(tess, icon, x, y, z, turn);
+    }
+
+    static int driftwoodVariant(int turn) {
+        // The low two bits already choose the yaw.
+        return (turn >>> 2) % 6;
     }
 
     private static Model model(String kind) {
@@ -83,40 +89,7 @@ public final class ShellModels {
             .getInputStream()) {
             JsonObject root = new JsonParser().parse(new InputStreamReader(in, StandardCharsets.UTF_8))
                 .getAsJsonObject();
-            Map<String, String> textures = new HashMap<>();
-            for (Map.Entry<String, JsonElement> entry : root.getAsJsonObject("textures")
-                .entrySet())
-                textures.put(
-                    "#" + entry.getKey(),
-                    entry.getValue()
-                        .getAsString());
-            List<Element> elements = new ArrayList<>();
-            float minY = Float.MAX_VALUE;
-            for (JsonElement e : root.getAsJsonArray("elements"))
-                minY = Math.min(minY, floats(e.getAsJsonObject(), "from")[1]);
-            for (JsonElement e : root.getAsJsonArray("elements")) {
-                JsonObject element = e.getAsJsonObject();
-                float[] from = floats(element, "from"), to = floats(element, "to");
-                // Lying on the ground: some models float a few pixels up.
-                from[1] -= minY;
-                to[1] -= minY;
-                List<Face> faces = new ArrayList<>();
-                for (Map.Entry<String, JsonElement> f : element.getAsJsonObject("faces")
-                    .entrySet()) {
-                    JsonObject face = f.getValue()
-                        .getAsJsonObject();
-                    faces.add(
-                        new Face(
-                            f.getKey(),
-                            floats(face, "uv"),
-                            face.has("rotation") ? face.get("rotation")
-                                .getAsInt() : 0,
-                            face.get("texture")
-                                .getAsString()));
-                }
-                elements.add(new Element(from, to, faces));
-            }
-            return new Model(elements, textures);
+            return bake(root);
         } catch (Exception failure) {
             Biomic.LOG.warn("Shell model {} unavailable: {}", name, failure.toString());
             return new Model(List.of(), Map.of());
@@ -131,16 +104,40 @@ public final class ShellModels {
         return values;
     }
 
-    private static void renderModel(Tessellator tess, Model model, double x, double y, double z, int turn) {
-        for (Element element : model.elements) {
-            // A hair above the ground, so a face at the model's foot never shares the ground's plane.
-            float x0 = element.from[0] / 16, y0 = element.from[1] / 16 + LIFT, z0 = element.from[2] / 16;
-            float x1 = element.to[0] / 16, y1 = element.to[1] / 16 + LIFT, z1 = element.to[2] / 16;
-            for (Face face : element.faces) {
-                IIcon icon = ICONS.get(model.textures.get(face.texture));
-                if (icon == null) continue;
+    static Model bake(JsonObject root) {
+        Map<String, String> textures = new HashMap<>();
+        for (Map.Entry<String, JsonElement> entry : root.getAsJsonObject("textures")
+            .entrySet())
+            textures.put(
+                "#" + entry.getKey(),
+                entry.getValue()
+                    .getAsString());
+        List<Face> faces = new ArrayList<>();
+        float minY = Float.MAX_VALUE;
+        for (JsonElement e : root.getAsJsonArray("elements")) {
+            JsonObject element = e.getAsJsonObject();
+            float[] from = floats(element, "from"), to = floats(element, "to");
+            float x0 = from[0], y0 = from[1], z0 = from[2];
+            float x1 = to[0], y1 = to[1], z1 = to[2];
+            JsonObject rotation = element.getAsJsonObject("rotation");
+            for (Map.Entry<String, JsonElement> f : element.getAsJsonObject("faces")
+                .entrySet()) {
+                JsonObject face = f.getValue()
+                    .getAsJsonObject();
+                String texture = textures.get(
+                    face.get("texture")
+                        .getAsString());
+                if (texture == null) continue;
+                String dir = f.getKey();
+                // Urchin spines define both sides explicitly. Discard their zero-area edges.
+                boolean empty = switch (dir) {
+                    case "north", "south" -> x0 == x1 || y0 == y1;
+                    case "west", "east" -> z0 == z1 || y0 == y1;
+                    default -> x0 == x1 || z0 == z1;
+                };
+                if (empty) continue;
                 // Corners as seen from outside: top-left, bottom-left, bottom-right, top-right.
-                float[][] c = switch (face.dir) {
+                float[][] c = switch (dir) {
                     case "north" -> new float[][] { { x1, y1, z0 }, { x1, y0, z0 }, { x0, y0, z0 }, { x0, y1, z0 } };
                     case "south" -> new float[][] { { x0, y1, z1 }, { x0, y0, z1 }, { x1, y0, z1 }, { x1, y1, z1 } };
                     case "west" -> new float[][] { { x0, y1, z0 }, { x0, y0, z0 }, { x0, y0, z1 }, { x0, y1, z1 } };
@@ -148,22 +145,48 @@ public final class ShellModels {
                     case "up" -> new float[][] { { x0, y1, z0 }, { x0, y1, z1 }, { x1, y1, z1 }, { x1, y1, z0 } };
                     default -> new float[][] { { x0, y0, z1 }, { x0, y0, z0 }, { x1, y0, z0 }, { x1, y0, z1 } };
                 };
-                float[] uv = face.uv;
+                if (rotation != null) rotate(c, rotation);
+                for (float[] vertex : c) minY = Math.min(minY, vertex[1]);
+                float[] uv = floats(face, "uv");
                 double[][] corners = { { uv[0], uv[1] }, { uv[0], uv[3] }, { uv[2], uv[3] }, { uv[2], uv[1] } };
-                int shift = Math.floorMod(face.rotation / 90, 4);
+                int shift = face.has("rotation") ? face.get("rotation")
+                    .getAsInt() / 90 : 0;
                 double[][] u = new double[4][];
                 for (int i = 0; i < 4; i++) u[i] = corners[(i + shift) & 3];
-                // A box's faces are seen from outside only; a flat element (no depth across its face) from both sides.
-                float[] out = switch (face.dir) {
-                    case "north" -> z1 > z0 ? NORTH : null;
-                    case "south" -> z1 > z0 ? SOUTH : null;
-                    case "west" -> x1 > x0 ? WEST : null;
-                    case "east" -> x1 > x0 ? EAST : null;
-                    case "up" -> y1 > y0 ? UP : null;
-                    default -> y1 > y0 ? DOWN : null;
-                };
-                quad(tess, icon, c, u, x, y, z, turn, out);
+                faces.add(new Face(c, u, texture));
             }
+        }
+        // Ground the assembled model only after rotating each part about its own pivot.
+        for (Face face : faces) for (float[] vertex : face.vertices) {
+            vertex[0] /= 16;
+            vertex[1] = (vertex[1] - minY) / 16 + LIFT;
+            vertex[2] /= 16;
+        }
+        return new Model(faces, textures);
+    }
+
+    private static void rotate(float[][] vertices, JsonObject rotation) {
+        double angle = Math.toRadians(
+            rotation.get("angle")
+                .getAsDouble());
+        if (angle == 0) return;
+        int axis = "xyz".indexOf(
+            rotation.get("axis")
+                .getAsString());
+        int a = (axis + 1) % 3, b = (axis + 2) % 3;
+        float[] origin = floats(rotation, "origin");
+        double cos = Math.cos(angle), sin = Math.sin(angle);
+        for (float[] v : vertices) {
+            double da = v[a] - origin[a], db = v[b] - origin[b];
+            v[a] = (float) (origin[a] + da * cos - db * sin);
+            v[b] = (float) (origin[b] + da * sin + db * cos);
+        }
+    }
+
+    private static void renderModel(Tessellator tess, Model model, double x, double y, double z, int turn) {
+        for (Face face : model.faces) {
+            IIcon icon = ICONS.get(face.texture);
+            if (icon != null) quad(tess, icon, face.vertices, face.uv, x, y, z, turn, null);
         }
     }
 
@@ -264,21 +287,11 @@ public final class ShellModels {
 
     /**
      * A quad, its corners turned {@code turn} quarter turns about the block's vertical axis: seen from the side
-     * {@code outward} points to, or from both sides when it is null.
+     * {@code outward} points to, or using the baked winding for JSON faces when it is null.
      */
     private static void quad(Tessellator tess, IIcon icon, float[][] corners, double[][] uv, double x, double y,
         double z, int turn, float[] outward) {
-        double[][] p = new double[4][];
-        for (int i = 0; i < 4; i++) {
-            double cx = corners[i][0] - 0.5, cz = corners[i][2] - 0.5;
-            for (int t = 0; t < (turn & 3); t++) {
-                double nx = -cz;
-                cz = cx;
-                cx = nx;
-            }
-            p[i] = new double[] { x + cx + 0.5, y + corners[i][1], z + cz + 0.5 };
-        }
-        boolean forward = true, backward = outward == null;
+        boolean forward = true;
         if (outward != null) {
             // The front of a quad is where (p1 - p0) x (p2 - p0) points; a turn about the vertical keeps that side.
             float[] a = corners[0], b = corners[1], c = corners[2];
@@ -286,20 +299,22 @@ public final class ShellModels {
                 vz = c[2] - a[2];
             float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
             forward = nx * outward[0] + ny * outward[1] + nz * outward[2] >= 0;
-            backward = !forward;
         }
-        if (forward) for (int i = 0; i < 4; i++) tess.addVertexWithUV(
-            p[i][0],
-            p[i][1],
-            p[i][2],
-            icon.getInterpolatedU(uv[i][0]),
-            icon.getInterpolatedV(uv[i][1]));
-        if (backward) for (int i = 3; i >= 0; i--) tess.addVertexWithUV(
-            p[i][0],
-            p[i][1],
-            p[i][2],
-            icon.getInterpolatedU(uv[i][0]),
-            icon.getInterpolatedV(uv[i][1]));
+        for (int n = 0; n < 4; n++) {
+            int i = forward ? n : 3 - n;
+            double px = corners[i][0], pz = corners[i][2];
+            for (int t = 0; t < (turn & 3); t++) {
+                double next = 1 - pz;
+                pz = px;
+                px = next;
+            }
+            tess.addVertexWithUV(
+                x + px,
+                y + corners[i][1],
+                z + pz,
+                icon.getInterpolatedU(uv[i][0]),
+                icon.getInterpolatedV(uv[i][1]));
+        }
     }
 
     /** A quarter-turn count from the position, so neighbours lie differently. */

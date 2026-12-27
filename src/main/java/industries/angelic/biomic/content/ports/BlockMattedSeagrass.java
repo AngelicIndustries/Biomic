@@ -52,7 +52,9 @@ public final class BlockMattedSeagrass extends Block {
     @SideOnly(Side.CLIENT)
     public IIcon getIcon(int side, int metadata) {
         int kind = Math.min(metadata, kinds.length - 1);
-        return side == 1 ? tops[kind] : side == 0 ? Blocks.sand.getIcon(0, 0) : sides[kind];
+        return side == 1 ? tops[kind]
+            : side == 0 ? industries.angelic.biomic.compat.flora.NativeMarineBlocks.purifiedSand()
+                .getIcon(0, 0) : sides[kind];
     }
 
     @Override

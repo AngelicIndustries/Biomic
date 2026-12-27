@@ -10,6 +10,8 @@ public final class BiomicRenderIds {
     public static int WET_MANGROVE_ROOTS = -1;
     public static int WET_GLOW_LICHEN = -1;
     public static int SCULK = -1;
+    public static int RU_VARIANT_PLANT = -1;
+    public static int CAVE_LICHEN = -1;
     public static int RU_AQUATIC = -1;
     public static int RU_BRANCH = -1;
     public static int RU_LEAF_LITTER = -1;

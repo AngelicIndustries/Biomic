@@ -180,7 +180,7 @@ public final class RuDecorationStateResolver {
                     imported = RuImportedDecorationBlocks.matureHangingHead(name);
             } else if (imported instanceof BlockRuDoublePlant) {
                 metadata = industries.angelic.biomic.content.RuDecorationPaletteMetadata
-                    .doublePlantHalfMetadata(state.properties.get("half"));
+                    .doublePlantMetadata(name, state.properties.get("half"), state.properties.get("closed"));
             } else if (imported instanceof net.minecraft.block.BlockLog) {
                 metadata = ("x".equals(state.properties.get("axis")) ? 4
                     : "z".equals(state.properties.get("axis")) ? 8 : 0)

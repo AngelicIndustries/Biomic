@@ -30,6 +30,7 @@ public final class AquaticWaterAccess implements IBlockAccess {
 
     private static boolean aquatic(Block block) {
         return block instanceof BlockAquaticPlant
+            || industries.angelic.biomic.compat.flora.NativeMarineBlocks.isWaterPlant(block)
             || block instanceof industries.angelic.biomic.content.block.WaterloggedRenderPlant wet
                 && wet.containsSourceWater()
             || block instanceof industries.angelic.biomic.content.block.BlockRuCaveModel cave && cave.isWaterlogged();

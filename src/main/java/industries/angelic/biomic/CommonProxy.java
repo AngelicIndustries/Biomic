@@ -61,5 +61,6 @@ public class CommonProxy {
         industries.angelic.biomic.world.palette.BlockPalette.resolveAll();
         industries.angelic.biomic.compat.biome.NativeBiomeCatalogue.discoverInstalled();
         industries.angelic.biomic.compat.biome.NativeBlockCatalogue.discoverInstalled();
+        industries.angelic.biomic.compat.flora.NativeMarineBlocks.discoverInstalled();
     }
 }

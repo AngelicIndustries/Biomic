@@ -36,6 +36,10 @@ public class BlockRuDoublePlant extends BlockDoublePlant {
     private final TintMode tintMode;
     private IIcon[] lowerIcons;
     private IIcon[] upperIcons;
+    private IIcon[] barleyTops;
+    private IIcon duskLeaf;
+    private IIcon trapLowerClosed;
+    private IIcon trapUpperClosed;
     private IIcon tasselLowerFlowers;
     private IIcon tasselUpperFlowers;
     private final java.util.Map<String, IIcon> sourceModelIcons = new java.util.HashMap<>();
@@ -119,6 +123,14 @@ public class BlockRuDoublePlant extends BlockDoublePlant {
                 upperIcons[index] = register.registerIcon(textureName(upperTextures[index]));
             }
         }
+        if ("barley".equals(variants[0])) {
+            barleyTops = new IIcon[] { upperIcons[0], register.registerIcon(textureName("ru_variants/barley_top_2")),
+                register.registerIcon(textureName("ru_variants/barley_top_3")) };
+        } else if ("dusktrap".equals(variants[0])) {
+            duskLeaf = register.registerIcon(textureName("ru_variants/dusk_leaf"));
+            trapLowerClosed = register.registerIcon(textureName("ru_variants/dusktrap_bottom_closed"));
+            trapUpperClosed = register.registerIcon(textureName("ru_variants/dusktrap_top_closed"));
+        }
         blockIcon = lowerIcons[0];
         if (sourceModelName(0) != null) {
             for (var texture : industries.angelic.biomic.content.RuCaveModelData.textures()) {
@@ -145,6 +157,7 @@ public class BlockRuDoublePlant extends BlockDoublePlant {
     @Override
     @SideOnly(Side.CLIENT)
     public IIcon getIcon(int side, int metadata) {
+        if (duskLeaf != null && (metadata & 1) != 0) return isUpperHalf(metadata) ? trapUpperClosed : trapLowerClosed;
         int variant = normalize(metadata);
         return func_149887_c(metadata) ? upperIcons[variant] : lowerIcons[variant];
     }
@@ -164,6 +177,19 @@ public class BlockRuDoublePlant extends BlockDoublePlant {
     @SideOnly(Side.CLIENT)
     public IIcon getUpperIcon(int metadata) {
         return upperIcons[normalize(metadata)];
+    }
+
+    @SideOnly(Side.CLIENT)
+    public IIcon worldIcon(int metadata, int x, int y, int z) {
+        if (barleyTops != null && isUpperHalf(metadata))
+            return barleyTops[industries.angelic.biomic.content.RuDecorationPaletteMetadata
+                .modelVariant(x, y, z, barleyTops.length)];
+        return getIcon(0, metadata);
+    }
+
+    @SideOnly(Side.CLIENT)
+    public IIcon duskLeaf() {
+        return duskLeaf;
     }
 
     public boolean isUpperHalf(int metadata) {

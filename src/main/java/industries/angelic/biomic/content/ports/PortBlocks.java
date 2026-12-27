@@ -25,7 +25,7 @@ public final class PortBlocks {
     public static final int CLAM = 0, MOLLUSK = 1, MUSSEL = 2, URCHIN = 3, CONCH = 4, NAUTILUS = 5, PAB = 6,
         SOLONOX = 7, TURTLE = 8, DRIFTWOOD = 9, SEAWEED = 10, GUANO = 11, OYSTER = 12;
 
-    /** TFC's barnacles on rock faces under water: metadata is the support side plus four times the variant. */
+    /** TFC's barnacles use all four sprites together on the exposed faces of submerged rock. */
     public static final BlockAquaticPlant BARNACLES = new BlockAquaticPlant(
         "port_barnacles",
         Kind.WALL,

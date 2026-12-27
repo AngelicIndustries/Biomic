@@ -52,14 +52,11 @@ public final class CoralWallFanRenderer implements ISimpleBlockRenderingHandler 
     }
 
     private static void emit(Tessellator tess, IIcon icon, int x, int y, int z, int facing, int plane, int vertex,
-        boolean back) {
+        boolean up) {
         double[] point = CoralWallFanModel.vertex(facing, plane, vertex);
+        // The first winding faces down. Both sides keep the root at the wall and the tip on the free edge.
         double u = (vertex == 0 || vertex == 3) ? 0 : 16, v = vertex < 2 ? 0 : 16;
-        // Official down face reverses UV axes, rather than mirroring the living sprite arbitrarily.
-        if (back) {
-            u = 16 - u;
-            v = 16 - v;
-        }
+        if (!up) u = 16 - u;
         tess.addVertexWithUV(
             x + point[0],
             y + point[1],

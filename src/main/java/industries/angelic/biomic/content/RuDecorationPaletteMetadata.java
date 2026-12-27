@@ -36,7 +36,28 @@ public final class RuDecorationPaletteMetadata {
     }
 
     public static String doublePlantState(String modernId, int metadata) {
-        return modernId + "[half=" + ((metadata & 8) == 0 ? "lower" : "upper") + ']';
+        String prefix = "regions_unexplored:dusktrap".equals(modernId) ? "closed=" + ((metadata & 1) != 0) + "," : "";
+        return modernId + "[" + prefix + "half=" + ((metadata & 8) == 0 ? "lower" : "upper") + ']';
+    }
+
+    public static int doublePlantMetadata(String modernId, String half, String closed) {
+        int mask = "regions_unexplored:dusktrap".equals(modernId) && "true".equals(closed) ? 1 : 0;
+        return doublePlantHalfMetadata(half) | mask;
+    }
+
+    public static int duskmelonAge(int metadata) {
+        return metadata >= 0 && metadata <= 2 ? metadata : 0;
+    }
+
+    /** Same position seed and first weighted model draw as the modern legacy random source. */
+    public static int modelVariant(int x, int y, int z, int count) {
+        long seed = (long) (x * 3129871) ^ (long) z * 116129781L ^ y;
+        seed = (seed * seed * 42317861L + seed * 11L) >> 16;
+        // Only the low int of nextLong() participates in the model draw.
+        long bits = seed ^ 0x5DEECE66DL;
+        bits = bits * 0x5DEECE66DL + 11;
+        bits = bits * 0x5DEECE66DL + 11;
+        return Math.abs((int) (bits >>> 16) % count);
     }
 
     public static int horizontalMetadata(String facing) {

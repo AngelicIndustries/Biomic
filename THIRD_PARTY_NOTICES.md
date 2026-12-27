@@ -30,7 +30,8 @@
 
 Textures of the plants and shells Biomic ports for its sea and cave mouths, under `assets/biomic/textures/blocks/ports`
 (`tfc_*`, `trop_*`, `mari_*`). They are unmodified except that animation strips are cut to their first frame and
-indexed images are stored as RGBA. Each keeps its own licence; the full texts ship under `META-INF/licenses`.
+indexed images are stored as RGBA. The extra lichen textures ending in `_horizontal`, `_south_west`, `_hanging`
+and `_raised` are original Biomic artwork. Each imported texture keeps its own licence; the full texts ship under `META-INF/licenses`.
 
 - TerraFirmaCraft: [TerraFirmaCraft/TerraFirmaCraft](https://github.com/TerraFirmaCraft/TerraFirmaCraft), revision
   `502726a0af751dc6bbd9482d67d764e22d33ea12`, EUPL-1.2 (`EUPL-1.2-TerraFirmaCraft.txt`): clam, mollusk, mussel,

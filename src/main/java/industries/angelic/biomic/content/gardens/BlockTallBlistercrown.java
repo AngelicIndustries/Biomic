@@ -14,6 +14,7 @@ import net.minecraft.world.World;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import industries.angelic.biomic.client.BiomicRenderIds;
 
 final class BlockTallBlistercrown extends BlockDoublePlant {
 
@@ -49,11 +50,11 @@ final class BlockTallBlistercrown extends BlockDoublePlant {
 
     /**
      * Vanilla render type 40 reaches into BlockDoublePlant's private sunflower icon table for variant zero.
-     * Blistercrown is the source-authored pair of ordinary crossed quads, with the half selected by metadata.
+     * Use the Gardens cross renderer so the two halves share a mirrored variant.
      */
     @Override
     public int getRenderType() {
-        return 1;
+        return BiomicRenderIds.GARDENS_SOUL_SPORE;
     }
 
     @Override
