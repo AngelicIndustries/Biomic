@@ -41,6 +41,8 @@ if (providers.gradleProperty("biomicHodgepodgeAuditJar").isPresent()) {
 }
 
 dependencies {
+    // Keep the late mixin version check in sync with this GTNH release.
+    compileOnly("GTNewHorizons:DistantHorizons:3.4.1.1-GTNH:dev") { transitive = false }
     // MCLib's Asset Director (Unlicense), relocated into Biomic: downloads Mojang's textures and sounds that Biomic
     // uses without shipping them, with or without Et Futurum Requiem (which ships its own copy).
     shadowImplementation("com.github.makamys:MCLib:0.4") {

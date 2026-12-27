@@ -10,6 +10,7 @@ public enum TargetMod implements ITargetMod {
     /** Found by class too, as some builds use the mod ID biomesoplenty. */
     BIOMES_O_PLENTY(new TargetModBuilder().setModId("BiomesOPlenty")
         .setTargetClass("biomesoplenty.api.biome.BOPBiomeDecorator")),
+    DISTANT_HORIZONS(new TargetModBuilder().setModId("distanthorizons")),
     DYNAMIC_SURROUNDINGS(new TargetModBuilder().setModId("dsurround")),
     ET_FUTURUM(new TargetModBuilder().setModId("etfuturum")),
     NETHERLICIOUS(new TargetModBuilder().setModId("netherlicious")),

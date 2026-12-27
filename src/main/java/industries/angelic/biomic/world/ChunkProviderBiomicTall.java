@@ -1,6 +1,8 @@
 package industries.angelic.biomic.world;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.BitSet;
 import java.util.List;
 import java.util.Random;
 
@@ -18,6 +20,7 @@ import net.minecraftforge.event.terraingen.PopulateChunkEvent;
 
 import industries.angelic.biomic.api.BiomicBiomeApi;
 import industries.angelic.biomic.api.ChunkVerticalLayout;
+import industries.angelic.biomic.biome.SurfaceBiomeSampler;
 import industries.angelic.biomic.biome.VerticalBiomeSampler;
 import industries.angelic.biomic.compat.endlessids.EndlessIdsBiomeStorage;
 import industries.angelic.biomic.config.PerformanceConfig;
@@ -285,6 +288,42 @@ public final class ChunkProviderBiomicTall
         // The hosted habitats' sites, from the materials the server will paint (cave surfacing only reads them).
         mainland.prepare(chunkX, chunkZ, materials);
         return new TerrainPrecomputeScheduler.TerrainPayload(volume, materials, authored, caveMask[0]);
+    }
+
+    private SurfaceBiomeSampler distantBiomes;
+
+    // A separate surface cache keeps distant scans out of the chunk manager's working set.
+    private synchronized SurfaceBiomeSampler distantBiomes() {
+        if (distantBiomes == null) distantBiomes = new SurfaceBiomeSampler(context, new MacroTerrainSampler(context));
+        return distantBiomes;
+    }
+
+    /**
+     * Detached surface preview for a worker. Returns caller-owned X/Z/Y materials (16 by 16 by 512) and fills
+     * 16 surface biomes in X/Z order, one per 4 by 4 square. Each of the 256 X/Z columns also receives
+     * its island's bottom Y, or zero for open sky. Material ids use ChunkProviderBiomic's block and
+     * metadata palette. Includes marshes, trenches and floating islands. Skips cave expansion, live village
+     * plans, surface decorators and population. Never consumes a player prefetch task or loads a world chunk.
+     */
+    public byte[] sampleDistantTerrain(int chunkX, int chunkZ, BiomeGenBase[] surface, int[] islandBottom) {
+        if (surface.length != 16) throw new IllegalArgumentException("Expected a 4 by 4 biome grid");
+        if (islandBottom.length != 256) throw new IllegalArgumentException("Expected 256 island heights");
+        byte[] materials = trenchedFoundation(chunkX, chunkZ);
+        Arrays.fill(islandBottom, 0);
+        if (skyIslands != null) {
+            skyIslands.apply(chunkX, chunkZ, materials);
+            BitSet mask = skyIslands.mask(chunkX, chunkZ);
+            for (int i = mask.nextSetBit(0); i >= 0;) {
+                int column = i / LAYOUT.height();
+                islandBottom[column] = LAYOUT.localY(i);
+                i = mask.nextSetBit((column + 1) * LAYOUT.height());
+            }
+        }
+        SurfaceBiomeSampler sampler = distantBiomes();
+        for (int x = 0; x < 4; x++) for (int z = 0; z < 4; z++) {
+            surface[x * 4 + z] = sampler.sample(chunkX * 16 + x * 4 + 2, chunkZ * 16 + z * 4 + 2);
+        }
+        return materials;
     }
 
     private byte[] trenchedFoundation(int chunkX, int chunkZ) {

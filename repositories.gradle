@@ -13,6 +13,18 @@ repositories {
         name = "Solo Studios Releases"
         url "https://maven.solo-studios.ca/releases"
     }
+    // GitHub release assets as Maven modules: owner:repository:tag:classifier.
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = "Angelic GitHub Releases"
+                url = "https://maven.angelic.industries/github/"
+            }
+        }
+        filter {
+            includeModule("GTNewHorizons", "DistantHorizons")
+        }
+    }
     // MCLib (makamys), shaded for its Asset Director; only it comes from JitPack.
     exclusiveContent {
         forRepository {

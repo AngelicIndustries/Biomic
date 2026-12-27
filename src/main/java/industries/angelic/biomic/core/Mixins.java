@@ -54,6 +54,13 @@ public enum Mixins implements IMixins {
             "minecraft.MixinVanillaBiomeColors",
             "minecraft.MixinEntityRendererTallClimate",
             "minecraft.MixinBiomeTallColors")),
+    DISTANT_HORIZONS(new MixinBuilder("Build Distant Horizons previews from Biomic terrain").setPhase(Phase.LATE)
+        .addRequiredMod(TargetMod.DISTANT_HORIZONS)
+        .addCommonMixins(
+            "distanthorizons.MixinDhWorldGenerator",
+            "distanthorizons.MixinFullDataUpdaterV2",
+            "distanthorizons.AccessorFullDataSourceProvider",
+            "distanthorizons.MixinGeneratedFullDataSourceProvider")),
     ET_FUTURUM(new MixinBuilder("Et Futurum's cave vines, Nether ambience, world generation and pink petals")
         .setPhase(Phase.LATE)
         .addRequiredMod(TargetMod.ET_FUTURUM)
@@ -130,6 +137,14 @@ public enum Mixins implements IMixins {
     /** The late mixins, less those whose mod is a build they were not written against. */
     public static List<String> getLateMixinsForLoader(Set<String> loadedMods) {
         List<String> selected = IMixins.getLateMixins(Mixins.class, loadedMods);
+        // The generator, queue and skylight hooks target the GTNH fork's internal data format.
+        if (loadedMods.contains("distanthorizons")) {
+            var mod = cpw.mods.fml.common.Loader.instance()
+                .getIndexedModList()
+                .get("distanthorizons");
+            if (mod == null || !"3.4.1.1-GTNH".equals(mod.getVersion()))
+                selected.removeIf(name -> name.startsWith("distanthorizons."));
+        }
         if (loadedMods.contains("BiomesOPlenty")) {
             var mod = cpw.mods.fml.common.Loader.instance()
                 .getIndexedModList()

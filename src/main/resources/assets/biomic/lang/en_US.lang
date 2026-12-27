@@ -1,4 +1,6 @@
 biomic.config.debug=Debug
+biomic.config.performance=Performance
+biomic.config.performance.directDistantTerrain=Direct Distant Horizons Terrain
 biomic.config.visual=Visuals
 biomic.config.visual.silverBirch3dBranches=Silver Birch 3D Branches
 biomic.config.visual.shaderVegetationMaterials=Shader Foliage Materials

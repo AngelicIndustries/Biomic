@@ -43,4 +43,11 @@ public final class PerformanceConfig {
     @Config.RangeInt(min = 1, max = 40)
     @Config.Order(4)
     public static int initialChunkGenBudgetMs;
+
+    @Config.Comment({ "Build Distant Horizons previews directly from terrain in 512-high Biomic overworlds.",
+        "Trees, structures, player edits and full lighting appear when the real chunks load." })
+    @Config.DefaultBoolean(true)
+    @Config.RequiresWorldRestart
+    @Config.Order(5)
+    public static boolean directDistantTerrain;
 }

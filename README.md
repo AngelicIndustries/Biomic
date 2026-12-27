@@ -5,6 +5,8 @@ habitats, cave biomes, sky islands and a new Nether (with biomes ported from [Ta
 
 Native integration with [Biomes O' Plenty](https://github.com/Glitchfiend/BiomesOPlenty).
 
+[Direct terrain previews](docs/distant-horizons.md) for GTNH Distant Horizons 3.4.1.1 in 512-high Biomic worlds.
+
 <!--
 
 [![curse](images/badges/curse.png)](https://www.curseforge.com/minecraft/mc-mods/biomic)
